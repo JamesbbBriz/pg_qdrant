@@ -200,7 +200,7 @@ impl SourceOwner {
                 return Err(ProbeError::invalid("unsupported dense contract"));
             }
             if contract.kind == "token_vectors" {
-                if !contract.max_tokens.is_some_and(|n| (1..=128).contains(&n))
+                if !contract.max_tokens.is_some_and(|n| (1..=512).contains(&n))
                     || contract.comparator.as_deref() != Some("maxsim")
                     || contract.distance != "dot"
                 {
@@ -3629,7 +3629,7 @@ mod tests {
 
     #[test]
     fn maxsim_work_cap_rejects_overflow_and_large_exact_corpora() {
-        let contract: RepresentationContract = serde_json::from_value(json!({
+        let mut contract: RepresentationContract = serde_json::from_value(json!({
             "kind":"token_vectors","model_id":"fixture","model_version":"r1","tokenizer":"fixture",
             "dimensions":512,"distance":"dot","normalization":"none","storage_precision":"float32",
             "vector_field":"v","fingerprint_field":"f","incarnation_field":"i",
@@ -3639,6 +3639,14 @@ mod tests {
         assert!(admit_maxsim(128, &contract, 1).is_ok());
         assert!(admit_maxsim(128, &contract, 3).is_err());
         assert!(admit_maxsim(usize::MAX, &contract, usize::MAX).is_err());
+        contract.max_tokens = Some(512);
+        contract.dimensions = 48;
+        assert!(admit_maxsim(48, &contract, 16).is_ok());
+        assert!(admit_maxsim(48, &contract, 17).is_err());
+        let long = RepresentationVector::Tokens(vec![vec![0.0; 48]; 512]);
+        assert!(validate_representation(&long, &contract).is_ok());
+        let oversized = RepresentationVector::Tokens(vec![vec![0.0; 48]; 513]);
+        assert!(validate_representation(&oversized, &contract).is_err());
     }
 
     #[test]

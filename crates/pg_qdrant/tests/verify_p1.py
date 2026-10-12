@@ -367,6 +367,8 @@ import verify_sparse
 verify_sparse_replay=verify_sparse.run(sql,ready,ticket_from,checks)
 import verify_tokens
 verify_tokens_replay=verify_tokens.run(sql,ready,ticket_from,checks)
+import verify_long_tokens
+verify_long_tokens_replay=verify_long_tokens.run(sql,ready,ticket_from,checks)
 import verify_lexical
 verify_lexical_replay=verify_lexical.run(sql,ready,ticket_from,checks,faults,crash_matrix)
 import verify_bounded_lexical
@@ -409,6 +411,7 @@ def verify_model_replay():
     verify_dense_replay()
     verify_sparse_replay()
     verify_tokens_replay()
+    verify_long_tokens_replay()
     verify_lexical_replay()
     verify_bounded_lexical_replay()
     verify_synonyms_replay()

@@ -6,7 +6,7 @@ P3-RESOURCE integration. Models, quality evaluation, model/analyzer migration,
 general nested query plans and release support remain open.
 
 A token slot uses the same thirteen required model/source fields as a dense slot,
-plus `max_tokens` (integer 1..128) and `comparator: "maxsim"`. `dimensions` is
+plus `max_tokens` (integer 1..512) and `comparator: "maxsim"`. `dimensions` is
 the token width (1..4096), distance is `dot`, normalization is `none` or `unit`
 per token, and storage precision is `float32`. The stored/query vector is a
 nonempty rectangular JSON matrix with 1..max_tokens rows. Every row has the
@@ -78,3 +78,15 @@ restricted-domain results, lexical/dense/sparse RRF/DBSF recall, malformed input
 model/permission failures, over-budget rejection, source edits, rollback, reused
 keys and real shadow-generation switch. The installed crash suite reruns token
 and precision goldens after native recovery cuts and PostgreSQL restart.
+
+Declared limits up to 512 tokens require source contract 22 and matching fresh
+installation binaries. Existing development catalogs are not upgraded in place.
+The 128 KiB search frame, 512 KiB consumer frame and 491,520-byte event-packing
+budget are unchanged and independently enforced. A large width/length declaration
+does not guarantee that every matrix fits these byte budgets. For a 48-wide slot
+with 512 document tokens and 48 query tokens, a precision cap of 16 admits at most
+18,874,368 scalar operations; cap 17 exceeds the existing 20,000,000 limit.
+
+The raw format probe retains its separate 128-row limit. Earlier bounded model
+receipts still describe 128-token document encoding; accepting longer native
+matrices does not retroactively establish longer-document retrieval quality.

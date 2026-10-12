@@ -4,7 +4,7 @@
 options DEFAULT '{}')` builds a query-local RAM Tantivy index from a complete,
 durable, authorized Edge source snapshot. Ordinary source-table DML supplies
 the indexed facts. It requires the managed-helper development build and a fresh
-source-contract-21 registration. Upgrade from older development catalogs is
+source-contract-22 registration. Upgrade from older development catalogs is
 not supported. The [integration decision](adr/0006-query-local-lexical.md)
 retains the complete lexical requirements beyond this bounded implementation.
 

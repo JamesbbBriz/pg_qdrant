@@ -176,8 +176,8 @@ BEGIN
        RAISE EXCEPTION 'Unsupported token vector contract' USING ERRCODE='0A000';
      END IF;
      IF jsonb_typeof(c->'max_tokens')<>'number' OR c->>'max_tokens' !~ '^[0-9]{1,3}$'
-        OR (c->>'max_tokens')::integer NOT BETWEEN 1 AND 128 THEN
-       RAISE EXCEPTION 'max_tokens must be an integer in 1..128' USING ERRCODE='22023';
+        OR (c->>'max_tokens')::integer NOT BETWEEN 1 AND 512 THEN
+       RAISE EXCEPTION 'max_tokens must be an integer in 1..512' USING ERRCODE='22023';
      END IF;
    ELSIF dimensions NOT BETWEEN 1 AND 4096 OR c->>'kind'<>'dense'
       OR c->>'distance' NOT IN ('dot','cosine','euclid','manhattan')

@@ -20,7 +20,7 @@ def run(sql, ready, ticket_from, checks):
     sql('CREATE TABLE token_docs(id bigint PRIMARY KEY,body text NOT NULL,filter_key bigint,'+','.join(fields)+')')
     sql("INSERT INTO token_docs(id,body) VALUES(1,'alpha alpha'),(2,'alpha beta'),(3,'outsider'),(4,'separate')")
     sql("INSERT INTO token_docs(id,body) SELECT n,'unrelated '||n FROM generate_series(5,10)n")
-    for field, value in [('distance', 'cosine'), ('max_tokens', 0), ('max_tokens', 129),
+    for field, value in [('distance', 'cosine'), ('max_tokens', 0), ('max_tokens', 513),
                          ('max_tokens', 1.5), ('comparator', 'unknown')]:
         bad = dict(slots['tokens']); bad[field] = value
         settings = json.dumps({'text': {'fields': ['body']}, 'representations': {'tokens': bad}})
