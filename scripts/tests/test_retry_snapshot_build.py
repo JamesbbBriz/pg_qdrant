@@ -85,6 +85,8 @@ class SnapshotRetryTests(unittest.TestCase):
         self.assertIn(EXPORT_FAILURE, output)
         self.assertIn('Docker Desktop OCI export transport failed', output)
         self.assertEqual(self.execute([(1, EXPORT_FAILURE)] * 3)[:3], (1, 3, [10, 20]))
+        cached = EXPORT_FAILURE.replace(' 0.0s done', ' done').replace(' 0.2s done', ' done')
+        self.assertEqual(self.execute([(1, cached), (0, 'build passed\n')])[:3], (0, 2, [10]))
 
     def test_export_disconnect_requires_complete_matching_export_phase(self):
         for failure in [EXPORT_FAILURE.splitlines(keepends=True)[-1],

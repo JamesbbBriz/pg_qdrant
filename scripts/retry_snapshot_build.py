@@ -79,11 +79,11 @@ def export_transport_failure(lines):
     # Require matching completed manifest/config lines before the tar transfer;
     # a disconnect during compilation or any unexplained failure is not eligible.
     phases = re.finditer(r'^#(\d+) exporting manifest sha256:[a-f0-9]{64} '
-                         r'[0-9.]+s done\s*$', text, re.M)
+                         r'(?:[0-9.]+s )?done\s*$', text, re.M)
     for phase in phases:
         remaining = text[phase.end():]
         config = re.search(r'^#' + phase[1] + r' exporting config sha256:[a-f0-9]{64} '
-                           r'[0-9.]+s done\s*$', remaining, re.M)
+                           r'(?:[0-9.]+s )?done\s*$', remaining, re.M)
         if config and re.search(r'^#' + phase[1] + r' sending tarball\s*$',
                                 remaining[config.end():], re.M):
             return True
