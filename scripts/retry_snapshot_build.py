@@ -1,4 +1,4 @@
-"""Retry only failed immutable Ubuntu Snapshot downloads; never retry tests."""
+"""Bound retries to identified build transport failures; never retry failed tests."""
 import collections
 import hashlib
 import re
@@ -7,6 +7,9 @@ import sys
 import time
 import urllib.error
 import urllib.request
+
+EXPORT_DENY = re.compile(r'hash sum mismatch|digest mismatch|GPG error|NO_PUBKEY|'
+                         r'test result: FAILED|error\[E\d+\]|error: could not compile', re.I)
 
 
 def snapshot_error_body(url):
@@ -61,6 +64,32 @@ def snapshot_transport_failure(lines, probe=snapshot_error_body):
         terminal, re.I))
 
 
+def export_transport_failure(lines):
+    """Recognize a lost Desktop status stream only after completed OCI export."""
+    text = ''.join(lines)
+    if EXPORT_DENY.search(text):
+        return False
+    errors = [line.strip() for line in lines if 'ERROR:' in line]
+    expected = ('ERROR: failed to build: failed to receive status: rpc error: '
+                'code = Unavailable desc = error reading from server: read unix '
+                '@->/run/host-services/docker.proxy.sock: use of closed network connection')
+    if errors != [expected] or lines[-1].strip() != expected:
+        return False
+    # An export phase cannot run until its build dependencies have succeeded.
+    # Require matching completed manifest/config lines before the tar transfer;
+    # a disconnect during compilation or any unexplained failure is not eligible.
+    phases = re.finditer(r'^#(\d+) exporting manifest sha256:[a-f0-9]{64} '
+                         r'[0-9.]+s done\s*$', text, re.M)
+    for phase in phases:
+        remaining = text[phase.end():]
+        config = re.search(r'^#' + phase[1] + r' exporting config sha256:[a-f0-9]{64} '
+                           r'[0-9.]+s done\s*$', remaining, re.M)
+        if config and re.search(r'^#' + phase[1] + r' sending tarball\s*$',
+                                remaining[config.end():], re.M):
+            return True
+    return False
+
+
 def run(command, start=subprocess.Popen, sleep=time.sleep):
     if command[:2] != ['docker', 'build'] and command[:3] != ['docker', 'buildx', 'build']:
         raise ValueError('Only docker build is supported')
@@ -69,16 +98,27 @@ def run(command, start=subprocess.Popen, sleep=time.sleep):
         process = start(command, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
                         text=True, encoding='utf-8', errors='replace', bufsize=1)
         tail = collections.deque(maxlen=500)
+        export_errors = 0
+        export_denied = False
         for line in process.stdout:
             print(line, end='', flush=True)
             tail.append(line)
+            # Keep denial evidence for the entire attempt without retaining an
+            # unbounded in-memory log. Earlier failures must survive tail eviction.
+            export_errors = min(2, export_errors + ('ERROR:' in line))
+            export_denied = export_denied or bool(EXPORT_DENY.search(line))
         code = process.wait()
         if code == 0:
             return 0
-        if attempt == 3 or not snapshot_transport_failure(tail):
+        if attempt == 3:
+            return code if code > 0 else 1
+        failure = ('Ubuntu Snapshot download' if snapshot_transport_failure(tail)
+                   else 'Docker Desktop OCI export' if export_errors == 1 and not export_denied
+                   and export_transport_failure(tail) else None)
+        if failure is None:
             return code if code > 0 else 1
         delay = attempt * 10
-        print(f'Ubuntu Snapshot transport failed; retrying identical build in {delay}s. '
+        print(f'{failure} transport failed; retrying identical build in {delay}s. '
               'Versions, checksums and build arguments are unchanged.', flush=True)
         sleep(delay)
     raise AssertionError('unreachable')

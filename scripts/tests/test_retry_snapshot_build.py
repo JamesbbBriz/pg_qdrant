@@ -12,6 +12,12 @@ spec.loader.exec_module(retry)
 APT_FAILURE = ('E: Failed to fetch https://snapshot.ubuntu.com/ubuntu/fixed/pkg.deb '
                '503 Service Unavailable\nERROR: failed to build: apt-get install '
                'did not complete successfully: exit code: 100\n')
+EXPORT_FAILURE = ('#24 exporting manifest sha256:' + 'a' * 64 + ' 0.0s done\n'
+                  '#24 exporting config sha256:' + 'b' * 64 + ' 0.2s done\n'
+                  '#24 sending tarball\n'
+                  'ERROR: failed to build: failed to receive status: rpc error: '
+                  'code = Unavailable desc = error reading from server: read unix '
+                  '@->/run/host-services/docker.proxy.sock: use of closed network connection\n')
 
 
 class SnapshotRetryTests(unittest.TestCase):
@@ -72,6 +78,40 @@ class SnapshotRetryTests(unittest.TestCase):
     def test_non_build_commands_are_refused_before_execution(self):
         with self.assertRaises(ValueError):
             retry.run(['docker', 'run', 'test-image'], start=lambda *a, **k: self.fail())
+
+    def test_export_disconnect_retries_identical_build_and_preserves_failure(self):
+        code, count, delays, output = self.execute([(1, EXPORT_FAILURE), (0, 'build passed\n')])
+        self.assertEqual((code, count, delays), (0, 2, [10]))
+        self.assertIn(EXPORT_FAILURE, output)
+        self.assertIn('Docker Desktop OCI export transport failed', output)
+        self.assertEqual(self.execute([(1, EXPORT_FAILURE)] * 3)[:3], (1, 3, [10, 20]))
+
+    def test_export_disconnect_requires_complete_matching_export_phase(self):
+        for failure in [EXPORT_FAILURE.splitlines(keepends=True)[-1],
+                        EXPORT_FAILURE.replace('#24 sending', '#23 sending'),
+                        EXPORT_FAILURE.replace('#24 exporting config', '#23 exporting config'),
+                        EXPORT_FAILURE.replace(' 0.2s done', ''),
+                        EXPORT_FAILURE.replace(' 0.0s done', ''),
+                        EXPORT_FAILURE + 'another error\n',
+                        EXPORT_FAILURE.replace('docker.proxy.sock', 'other.sock'),
+                        EXPORT_FAILURE.replace('use of closed network connection', 'EOF')]:
+            with self.subTest(failure=failure):
+                self.assertEqual(self.execute([(1, failure)])[:3], (1, 1, []))
+
+    def test_export_disconnect_does_not_mask_tests_compile_or_integrity_failures(self):
+        for earlier in ['ERROR: cargo test failed\n', 'test result: FAILED\n',
+                        'error[E0308]: mismatched types\n', 'error: could not compile crate\n',
+                        'Hash Sum mismatch\n', 'digest mismatch\n', 'GPG error\n', 'NO_PUBKEY\n']:
+            with self.subTest(earlier=earlier):
+                self.assertEqual(self.execute([(1, earlier + EXPORT_FAILURE)])[:3], (1, 1, []))
+
+    def test_export_denials_survive_bounded_tail_eviction(self):
+        for earlier in ['ERROR: cargo test failed\n', 'test result: FAILED\n',
+                        'error[E0308]: mismatched types\n', 'error: could not compile crate\n',
+                        'Hash Sum mismatch\n', 'digest mismatch\n', 'GPG error\n', 'NO_PUBKEY\n']:
+            with self.subTest(earlier=earlier):
+                failure = earlier + '#1 progress\n' * 600 + EXPORT_FAILURE
+                self.assertEqual(self.execute([(1, failure)])[:3], (1, 1, []))
 
     def test_buildkit_digest_requires_matching_live_http_error_bytes_and_pinned_url(self):
         expected = 'a' * 64

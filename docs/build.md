@@ -35,11 +35,18 @@ installed entries, seven archive pins, compiler/PG/ELF observations and CPU
 reports. Bit-identical compiler output and full license review are not claimed.
 
 CI permits at most three identical Docker build attempts when the failing
-download is an Ubuntu Snapshot HTTP 500/502/503/504 transport error, with
-10- and 20-second delays. All failed-attempt output remains in the job log.
+download is an Ubuntu Snapshot HTTP 500/502/503/504 transport error, or the
+Docker Desktop status connection closes during an otherwise completed OCI
+export, with 10- and 20-second delays. All failed-attempt output remains in the job log.
 The wrapper preserves every build argument, URL, version and checksum;
 persistent transport failure fails the step. Compilation, tests, unexplained
 checksum mismatches and signature failures are not retried or converted to success.
+The OCI case requires the specific Desktop proxy disconnect, matching completed
+manifest/config export records and the subsequent tar-transfer stage. A failure
+before export, a second error, or a different disconnect is not eligible. An
+existing image or a successful compilation alone never counts as build success;
+an identical later attempt must exit successfully within the same three-attempt
+limit. These retries do not create extra run names or bypass image/cache limits.
 If BuildKit reports a checksum mismatch for a Snapshot `ADD`, the wrapper can
 classify it as transport failure only when a fresh, TLS-verified HTTP
 500/502/503/504 response from that exact pinned URL has the identical rejected
