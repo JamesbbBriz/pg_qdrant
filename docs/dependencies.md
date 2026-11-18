@@ -6,7 +6,7 @@ Status: active dependency and upgrade contract. The [machine-readable baseline](
 
 | Component | Dependency decision | Upgrade owner |
 | --- | --- | --- |
-| Retrieval, local BM25, sparse/dense/multivector indexing | Direct published `qdrant-edge` crate, P0-verified `=0.8.0` | Engine adapter |
+| Retrieval, local BM25, sparse/dense/multivector indexing | Direct published `qdrant-edge` crate, `=0.9.0` (upgraded from the P0-verified `=0.8.0`) | Engine adapter |
 | PostgreSQL types, functions, triggers, hooks, workers | Direct `pgrx`, P0-verified `=0.19.3`, PG17 feature | PostgreSQL adapter |
 | Extension build/package tool | `cargo-pgrx 0.19.3`, matching the library | Build and distribution |
 | Tokenization used by Edge | Edge-owned dependency graph and analyzer configuration | Engine adapter and lexical policy |
@@ -20,6 +20,20 @@ The core integration should use published Edge types and methods. The `qdrant-cl
 Keep the upstream engine as a dependency rather than copying its BM25, tokenizer, HNSW, sparse-index, or quantization implementations into the extension. The registry crate can bundle its own internal implementation modules; those remain upstream-owned. Imports should use its supported public surface. Anything under an upstream `internal` namespace needs a recorded exception and compatibility tests, even if technically exported.
 
 ## Pinned baseline evidence
+
+### Edge 0.9.0 upgrade (2026-11-18)
+
+The registry archive checksum `0bf059f7…468c` is recorded in the baseline and lockfile. The resolved graph shrank from 482 to 395 packages: tonic, rmp-serde, permutation_iterator and cgroups-rs left the graph, and zstd 0.14 (C) was added. Charabia moved from 0.9.9 to 0.10.0. The quantization build script still uses `-march=haswell` on non-MSVC targets.
+
+API and behavior differences that affect this project:
+
+- `ReadOnlyEdgeShard`, `UpdateOnlyEdgeShard`, segment enumerators and update-batch previews are gated behind an unpublished `serverless` feature. The read-only/update-only compile surfaces and `edge-probe/tests/public_lifecycle.rs` were removed. The helper only uses `EdgeShard`, which is unchanged.
+- New enum variants are mapped in `api_inventory.rs`: `ScoringQuery::Text` (BM25 over a text index), `Match::Substring`, `TokenizerType::Code`, `Turbo8`/`Turbo16` datatypes, the formula operators `Max`/`Min`/`Acosh`, and `SegmentManifestState::Retiring { retired_at }`.
+- `on_disk` / `on_disk_payload` are deprecated in favor of `memory` / `payload_memory` (`Memory::Cold | Cached | Pinned`). `EdgeConfig.wal_enabled` and `optimize_with_budget(ResourceBudget)` are new.
+- Formula evaluation failures (non-finite results, missing variables) now surface as `Cancelled("process cancelled by service")` instead of a typed error. The helper rewrites that message; SQL still reports `XX000`.
+- A dense NaN query now returns no hits instead of NaN-scored hits. Phrase matching without a positions index now returns the correct contiguous-phrase result.
+- `EdgeShard` still exposes no cancellation token and no snapshot-create API, so native cancellation (W-L10) remains unavailable.
+- The engine-IDF contract revision string is now `qdrant-edge:0.9.0`.
 
 The Edge `0.8.0` registry archive was checked against the registry SHA-256 recorded in the baseline. Its manifest uses Rust edition 2024 and does not declare a package-level `rust-version`; this is not evidence that all dependency versions build on an arbitrary older compiler. [Published Edge manifest](https://docs.rs/crate/qdrant-edge/0.8.0/source/Cargo.toml), [registry record](https://crates.io/api/v1/crates/qdrant-edge/0.8.0).
 

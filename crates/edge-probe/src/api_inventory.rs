@@ -80,6 +80,8 @@ pub fn query_mapping(query: &ScoringQuery) -> &'static str {
         ScoringQuery::OrderBy(_) | ScoringQuery::Sample(_) => "Q10",
         ScoringQuery::Formula(_) => "Q08",
         ScoringQuery::Mmr(_) => "Q07",
+        // 0.9.0: BM25 scoring over a payload text index.
+        ScoringQuery::Text(_) => "F01/F04",
     }
 }
 
@@ -98,6 +100,7 @@ pub fn match_mapping(query: &Match) -> &'static str {
         Match::Text(_) | Match::TextAny(_) => "F06",
         Match::Phrase(_) => "F08",
         Match::Prefix(_) => "F11",
+        Match::Substring(_) => "F11/Q12",
         Match::Any(_) | Match::Except(_) => "F07/Q12",
     }
 }
@@ -123,6 +126,8 @@ pub fn tokenizer_mapping(tokenizer: TokenizerType) -> &'static str {
         TokenizerType::Word | TokenizerType::Whitespace => "F04",
         TokenizerType::Prefix => "F09",
         TokenizerType::Multilingual => "F05",
+        // 0.9.0: identifier-aware tokenizer for code and exact identifiers.
+        TokenizerType::Code => "F20",
     }
 }
 
@@ -207,7 +212,9 @@ pub fn datatype_mapping(datatype: VectorStorageDatatype) -> &'static str {
         VectorStorageDatatype::Float32
         | VectorStorageDatatype::Float16
         | VectorStorageDatatype::Uint8
-        | VectorStorageDatatype::Turbo4 => "V05",
+        | VectorStorageDatatype::Turbo4
+        | VectorStorageDatatype::Turbo8
+        | VectorStorageDatatype::Turbo16 => "V05",
     }
 }
 
@@ -322,16 +329,6 @@ pub fn update_mode_mapping(mode: UpdateMode) -> &'static str {
     }
 }
 
-/// Update-only batch preview outcomes. This does not make its restricted batch
-/// API equivalent to EdgeShard::update or provide WAL/PG transaction semantics.
-pub fn point_action_mapping(action: &PointAction) -> &'static str {
-    match action {
-        PointAction::Store(_) | PointAction::Delete | PointAction::Skip | PointAction::Missing => {
-            "L02/L04; update-only batch preview"
-        }
-    }
-}
-
 /// Manifest metadata is an engine segment state, not the extension's index
 /// generation state or proof of an atomic reader cutover.
 pub fn segment_manifest_state_mapping(state: &SegmentManifestState) -> &'static str {
@@ -342,7 +339,7 @@ pub fn segment_manifest_state_mapping(state: &SegmentManifestState) -> &'static 
             holder: _,
             lease_until: _,
         }
-        | SegmentManifestState::Retiring => "L04; manifest/read-only lifecycle audit",
+        | SegmentManifestState::Retiring { .. } => "L04; manifest/read-only lifecycle audit",
     }
 }
 
@@ -477,6 +474,9 @@ pub fn expression_mapping(expression: &Expression) -> &'static str {
         | Expression::Log10(_)
         | Expression::Ln(_)
         | Expression::Abs(_)
+        | Expression::Max(_)
+        | Expression::Min(_)
+        | Expression::Acosh(_)
         | Expression::Decay { .. } => "Q08",
     }
 }
@@ -679,55 +679,5 @@ fn snapshot_compile_surface(
     Ok(())
 }
 
-/// Both branches must have the same concrete result type. `open_mmap` pins
-/// that type, letting `Default` construct the unexported mmap filesystem
-/// without naming private modules or introducing another I/O dependency.
-fn read_only_compile_surface(
-    compile_only: &CompileOnly,
-    path: &std::path::Path,
-    with_profile: bool,
-) -> OperationResult<()> {
-    let reader = if with_profile {
-        ReadOnlyEdgeShard::open(
-            Default::default(),
-            path,
-            Some(method_probe_config()),
-            Some(LoadProfile::for_retrieve()),
-        )?
-    } else {
-        ReadOnlyEdgeShard::open_mmap(path)?
-    };
-    let _: &std::path::Path = reader.path();
-    let _: usize = reader.segments_count();
-    reader.refresh()?;
-    read_method_calls(compile_only, &reader)?;
-    // refresh_with cannot construct its hidden HardwareCounterCell through
-    // the selected public surface. See the explicit fixed-version exclusion.
-    Ok(())
-}
-
-fn update_only_compile_surface(
-    _compile_only: &CompileOnly,
-    path: &std::path::Path,
-    explicit_enumerator: bool,
-) -> OperationResult<()> {
-    let writer = if explicit_enumerator {
-        UpdateOnlyEdgeShard::open(Default::default(), path, LocalSegmentEnumerator::new(path))?
-    } else {
-        UpdateOnlyEdgeShard::open_mmap(path)?
-    };
-    let _: &std::path::Path = writer.path();
-    let _: usize = writer.segments_count();
-    let _: Vec<SegmentConfigInfo> = writer.segment_configs();
-    let operations = vec![(
-        1_u64,
-        UpdateOperation::PointOperation(PointOperations::DeletePoints {
-            ids: vec![PointId::NumId(1)],
-        }),
-    )];
-    let _: UpdateBatchPreview = writer.preview_batch(operations.clone())?;
-    // Compile-only, including the unavailable Delete branch. Existing runtime
-    // tests observe its fixed-release todo panic; it is not a writable adapter.
-    let _: UpdateBatchOutcome = writer.apply_batch(operations)?;
-    Ok(())
-}
+// Edge 0.9.0 gates ReadOnlyEdgeShard/UpdateOnlyEdgeShard behind an unpublished
+// `serverless` feature, so they are no longer part of the selectable public API.

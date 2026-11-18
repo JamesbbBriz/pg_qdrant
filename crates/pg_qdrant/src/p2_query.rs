@@ -335,7 +335,7 @@ BEGIN
          'scalar_work_limit',20000000,'scalar_work_upper_bound',maxsim_work,
          'candidate_budget_basis',CASE WHEN mode='precision' THEN 'native prefetch cap' ELSE 'native owned live point count checked at execution' END,
          'comparator','sum of per-query-token maximum dot product') END,
-       'fusion_contract',CASE WHEN fusion IS NOT NULL THEN jsonb_build_object('engine','qdrant-edge 0.8.0',
+       'fusion_contract',CASE WHEN fusion IS NOT NULL THEN jsonb_build_object('engine','qdrant-edge 0.9.0',
          'branches',jsonb_build_array('bm25',representation_query->>'representation')||CASE WHEN jsonb_array_length(additional_recall)>0 THEN jsonb_build_array(additional_recall->0->>'representation') ELSE '[]'::jsonb END,'candidate_limit_per_branch',candidate_limit,
          'rrf_k',CASE WHEN fusion='rrf' THEN 2 END,'rrf_weights','equal',
          'idf_scope','live vectors in owned generation','normalization_scope','bounded prefetch distributions') END,

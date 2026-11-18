@@ -119,7 +119,7 @@ fn fixture(path: &Path, case: &str) -> EdgeShard {
             vectors: HashMap::from([("dense".into(), dense), ("tokens".into(), tokens)]),
             sparse_vectors: HashMap::from([("learned".into(), EdgeSparseVectorParams::default())]),
             max_search_threads: Some(1),
-            on_disk_payload: Some(false),
+            payload_memory: Some(qdrant_edge::Memory::Cached),
             hnsw_config: Some(HnswIndexConfig {
                 max_indexing_threads: 1,
                 ..Default::default()
@@ -538,15 +538,17 @@ fn core_input_rejection_and_phrase_prerequisites_are_characterized() {
         let ids: BTreeSet<u64> = hits.iter().map(|hit| hit["id"].as_u64().unwrap()).collect();
         assert_eq!(ids.len(), hits.len(), "duplicate result ID in {case}");
         match case {
-            "sparse_nan_query" | "phrase_positions_disabled" => assert!(hits.is_empty()),
-            "sparse_infinity_query" | "dense_nan_query" => {
+            // Edge 0.9.0 drops NaN-scored dense candidates (0.8.0 returned
+            // them with NaN scores). The extension rejects non-finite input first.
+            "sparse_nan_query" | "phrase_positions_disabled" | "dense_nan_query" => {
+                assert!(hits.is_empty())
+            }
+            "sparse_infinity_query" => {
                 assert_eq!(ids, BTreeSet::from([1, 2, 3]));
-                let kind = if case == "dense_nan_query" {
-                    "nan"
-                } else {
-                    "positive_infinity"
-                };
-                assert!(hits.iter().all(|hit| hit["score"]["kind"] == kind));
+                assert!(
+                    hits.iter()
+                        .all(|hit| hit["score"]["kind"] == "positive_infinity")
+                );
             }
             "raw_sparse_duplicate_query" => {
                 assert_eq!(ids, BTreeSet::from([1, 2, 3]));
@@ -555,8 +557,11 @@ fn core_input_rejection_and_phrase_prerequisites_are_characterized() {
                         .all(|hit| hit["score"] == json!({"kind":"finite","value":3.0}))
                 );
             }
-            "phrase_no_index" => assert_eq!(ids, BTreeSet::from([1, 3])),
-            "phrase_positions_enabled_control" => assert_eq!(ids, BTreeSet::from([1, 2])),
+            // 0.8.0 returned {1, 3} without a phrase index; 0.9.0 evaluates the
+            // contiguous phrase correctly even without position data.
+            "phrase_no_index" | "phrase_positions_enabled_control" => {
+                assert_eq!(ids, BTreeSet::from([1, 2]))
+            }
             _ => panic!("case lacks a frozen assertion: {case}"),
         }
     }
@@ -564,7 +569,7 @@ fn core_input_rejection_and_phrase_prerequisites_are_characterized() {
         "pg_qdrant_p0_input_matrix={}",
         json!({"status":"characterization_passed_with_validation_gaps",
             "malformed_input_rejection_gate":"not_satisfied_by_engine_alone",
-            "engine_version":"0.8.0","cases":reports,
+            "engine_version":"0.9.0","cases":reports,
         "scope":{"owned_child_characterization_only":true,"adapter_validation_implemented":false,
         "postgresql_authorization_verified":false,"safe_post_error_owner_reuse_verified":false,
         "p0_exit_passed":false,"release_supported":false},

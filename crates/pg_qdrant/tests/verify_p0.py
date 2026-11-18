@@ -104,7 +104,7 @@ def exercise():
     build = jsql("SELECT qdrant.build_info()")
     assert build["product_indexing_api"] is HELPER
     assert build["native_engine_cancellation"] is False
-    assert build["engine"] == {"name": "qdrant-edge", "version": "0.8.0"}
+    assert build["engine"] == {"name": "qdrant-edge", "version": "0.9.0"}
     assert build["features"]["p0_fault_injection"] is FAULTS
     assert build["features"]["p0_managed_helper"] is HELPER
     capabilities = jsql("SELECT qdrant.capabilities()")
@@ -211,7 +211,7 @@ def exercise():
     record("bounded_queue_admission", outcomes=outcomes, queue_limit=final["queue_limit"])
 
     engine = jsql("SELECT qdrant_internal.p0_engine_probe(120000)", timeout=135)
-    assert engine["status"] == "passed" and engine["engine_version"] == "0.8.0"
+    assert engine["status"] == "passed" and engine["engine_version"] == "0.9.0"
     assert engine["kind"] == "synthetic_engine_smoke" and engine["checks"]
     (ARTIFACTS / "sql-engine-probe.json").write_text(json.dumps(engine, indent=2) + "\n")
     record("real_sql_to_edge_smoke", checks=len(engine["checks"]))
@@ -524,7 +524,7 @@ def exercise_helper_supervisor_sigkill():
         recovery_seconds = time.monotonic() - started
         engine = jsql("SELECT qdrant_internal.p0_engine_probe(120000)", timeout=135)
         assert engine["status"] == "passed" and engine["kind"] == "synthetic_engine_smoke"
-        assert engine["engine_version"] == "0.8.0" and engine["checks"]
+        assert engine["engine_version"] == "0.9.0" and engine["checks"]
         (ARTIFACTS / "sql-engine-after-supervisor-sigkill.json").write_text(json.dumps(engine, indent=2) + "\n")
         record("helper_supervisor_sigkill_recovers_postgresql_and_native_owner",
                shutdown_signal="SIGKILL", postgres_crash_recovery_observed=True,

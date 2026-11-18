@@ -167,7 +167,7 @@ BEGIN
    IF c->>'kind'='learned_sparse' THEN
      IF dimensions NOT BETWEEN 1 AND 4294967296 OR c->>'distance'<>'dot' OR c->>'normalization'<>'none'
         OR c->>'storage_precision'<>'float32' OR c->>'idf_policy' NOT IN ('none','external','engine')
-        OR (c->>'idf_policy'='engine' AND c->>'idf_revision'<>'qdrant-edge:0.8.0') THEN
+        OR (c->>'idf_policy'='engine' AND c->>'idf_revision'<>'qdrant-edge:0.9.0') THEN
        RAISE EXCEPTION 'Unsupported sparse vocabulary or IDF contract' USING ERRCODE='0A000';
      END IF;
    ELSIF c->>'kind'='token_vectors' THEN

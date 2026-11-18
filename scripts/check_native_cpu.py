@@ -73,7 +73,7 @@ def main() -> None:
     disassembler = subprocess.check_output(["objdump", "--version"], text=True, timeout=5).splitlines()[0]
     print(json.dumps({
         "schema_version": 1, "kind": "p0_edge_native_cpu_object_audit", "status": "passed",
-        "edge_version": "0.8.0", "compiler_version": compiler,
+        "edge_version": "0.9.0", "compiler_version": compiler,
         "disassembler_version": disassembler, "objects": records,
         "hle_cpu_requirement": False,
         "hle_disposition": "No HLE/RTM instructions in either selected native source object; repeat after every native or upstream build change.",

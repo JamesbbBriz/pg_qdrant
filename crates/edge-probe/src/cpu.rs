@@ -7,7 +7,7 @@
 //! Rust feature detection includes OS state for AVX-family execution; the two
 //! extra CPUID bits below describe hardware features only. There is no bypass.
 
-pub const BASELINE: &str = "edge-0.8.0-native-haswell-conservative-v1";
+pub const BASELINE: &str = "edge-0.9.0-native-haswell-conservative-v1";
 pub const REQUIRED: &[&str] = &[
     "avx",
     "avx2",

@@ -12,7 +12,7 @@ def run(sql, ready, ticket_from, checks):
     for policy in ['none','external','engine']:
         sparse_slots[policy] = dict(kind='learned_sparse',model_id='numeric-'+policy,model_version='r1',tokenizer='fixture',
             dimensions=100,distance='dot',normalization='none',storage_precision='float32',vocabulary='numeric-r1',
-            idf_policy=policy,idf_revision='qdrant-edge:0.8.0' if policy=='engine' else ('not-applied' if policy=='none' else 'numeric-r1'),
+            idf_policy=policy,idf_revision='qdrant-edge:0.9.0' if policy=='engine' else ('not-applied' if policy=='none' else 'numeric-r1'),
             vector_field=policy+'_vector',fingerprint_field=policy+'_source',incarnation_field=policy+'_inc',
             model_id_field=policy+'_model',model_version_field=policy+'_version')
 

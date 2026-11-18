@@ -10,12 +10,12 @@
   "required_direct_dependencies": [
     {
       "name": "qdrant-edge",
-      "cargo_requirement": "=0.8.0",
+      "cargo_requirement": "=0.9.0",
       "role": "retrieval_engine_and_local_bm25",
       "source": "crates.io",
-      "package_sha256": "0b8072302c87506a34bffec9bc16dbdcd36df8ab1321406b6e141530348c7e54",
-      "public_api": "https://docs.rs/qdrant-edge/0.8.0/qdrant_edge/",
-      "registry_record": "https://crates.io/api/v1/crates/qdrant-edge/0.8.0",
+      "package_sha256": "0bf059f7c7f5145aea9b8ccfea3e6f9bcf7d0fd2440132a1489c02124473468c",
+      "public_api": "https://docs.rs/qdrant-edge/0.9.0/qdrant_edge/",
+      "registry_record": "https://crates.io/api/v1/crates/qdrant-edge/0.9.0",
       "default_features": true,
       "features": []
     },
@@ -191,7 +191,7 @@
       "packages_with_machine_readable_license_labels": 125
     },
     "cpu_admission": {
-      "baseline": "edge-0.8.0-native-haswell-conservative-v1",
+      "baseline": "edge-0.9.0-native-haswell-conservative-v1",
       "required_feature_count": 20,
       "rust_target_cpu_flag": null,
       "native_flags": [

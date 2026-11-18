@@ -18,7 +18,7 @@ from quality_metrics import metrics
 def run(sql, ready, output, fixtures, installed_sha256, encoded_directory=None):
     report={'schema_version':1,'status':'running','full_benchmark':False,'release_supported':False,
         'metric_scope':'deterministic bounded subset, all selected query positive judgments retained; unjudged documents treated as non-relevant',
-        'ranking':'installed native Edge 0.8.0 BM25 with live-generation IDF; default multilingual lowercase/no stemming/no stopwords/avg_len16',
+        'ranking':'installed native Edge 0.9.0 BM25 with live-generation IDF; default multilingual lowercase/no stemming/no stopwords/avg_len16',
         'latency_scope':'one psql process plus SQL/native query/source JOIN/result JSON per query, sequential, no warmup or repeats; not engine-only latency or production p95',
         'absent_ablations':['dense','learned_sparse','RRF','DBSF','MaxSim','standalone_Qdrant','pgvector','pg_search','VectorChord'],
         'datasets':[],'errors':[],

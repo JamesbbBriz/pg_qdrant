@@ -206,7 +206,7 @@ fn shard_config() -> EdgeConfig {
             ("learned".to_owned(), EdgeSparseVectorParams::default()),
         ]),
         max_search_threads: Some(2),
-        on_disk_payload: Some(false),
+        payload_memory: Some(qdrant_edge::Memory::Cached),
         ..Default::default()
     }
 }
@@ -346,9 +346,9 @@ pub fn bounded_persistence_fixture(path: &std::path::Path) -> ProbeResult<EdgeSh
 pub fn disk_persistence_fixture(path: &std::path::Path) -> ProbeResult<EdgeShard> {
     cpu::require()?;
     let mut config = small_wal_config();
-    config.on_disk_payload = Some(true);
+    config.payload_memory = Some(qdrant_edge::Memory::Cold);
     for vector in config.vectors.values_mut() {
-        vector.on_disk = Some(true);
+        vector.memory = Some(qdrant_edge::Memory::Cold);
     }
     persistence_fixture_config(path, true, config, PersistenceProfile::DiskConfig)
 }
@@ -1025,7 +1025,7 @@ pub fn run_smoke() -> ProbeResult<Value> {
     );
 
     Ok(json!({
-        "schema_version":1,"engine":"qdrant-edge","engine_version":"0.8.0",
+        "schema_version":1,"engine":"qdrant-edge","engine_version":"0.9.0",
         "kind":"synthetic_engine_smoke","status":"passed",
         "elapsed_ms":started.elapsed().as_millis(),"fixture_points":FIXTURES.len(),
         "search_threads":2,"checks":checks,

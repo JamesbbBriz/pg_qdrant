@@ -40,9 +40,16 @@ pub struct SourceOwner {
 }
 
 fn error(e: impl std::fmt::Display) -> ProbeError {
+    let mut message = e.to_string();
+    // EdgeShard has no caller cancellation. Edge 0.9.0 reports a failed
+    // search-pool evaluation (formula non-finite result or missing variable)
+    // as "process cancelled by service", which would mislead users.
+    if message.contains("process cancelled by service") {
+        message = "native evaluation failed: non-finite score or missing formula variable".into();
+    }
     ProbeError::new(
         "source_engine_error",
-        e.to_string(),
+        message,
         "No PostgreSQL ACK is permitted; preserve dirty storage and rebuild.",
     )
 }
@@ -177,7 +184,7 @@ impl SourceOwner {
                         Some("none" | "external" | "engine")
                     )
                     || (contract.idf_policy.as_deref() == Some("engine")
-                        && contract.idf_revision.as_deref() != Some("qdrant-edge:0.8.0"))
+                        && contract.idf_revision.as_deref() != Some("qdrant-edge:0.9.0"))
                 {
                     return Err(ProbeError::invalid("unsupported learned sparse contract"));
                 }

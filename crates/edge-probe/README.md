@@ -259,7 +259,7 @@ planner must reject or explicitly preserve the full predicate through a ready
 alternative; it cannot silently forward a truncated required prefix. These
 small fixtures are not relevance benchmarks or a complete analyzer-parity proof.
 
-`tests/public_lifecycle.rs` runs two bounded, single-CPU child processes.
+Removed with the Edge 0.9.0 upgrade (read-only/update-only shards are no longer public). Historically, `tests/public_lifecycle.rs` ran two bounded, single-CPU child processes.
 Read-only access retrieves all four fixture records and filtered score goldens
 when the test supplies a public `SegmentsManifest`; caller-driven manifest
 refresh is exercised. Snapshot-manifest segment IDs match the public enumerator,

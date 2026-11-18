@@ -73,7 +73,7 @@ def exercise():
     build = json.loads(sql("SELECT qdrant.build_info()"))
     REPORT["build_info"] = build
     require(build["features"]["p0_managed_helper"] and not build["features"]["p0_fault_injection"]
-            and build["postgres_major"] == 17 and build["engine"]["version"] == "0.8.0", "wrong package build")
+            and build["postgres_major"] == 17 and build["engine"]["version"] == "0.9.0", "wrong package build")
     require(sql("SELECT count(*) FROM pg_proc WHERE proname='p0_fault'") == "0", "fault function packaged")
     REPORT["checks"].append("four archive hashes match installed normal helper/extension/control/SQL; fresh PG17 CREATE EXTENSION without source tree or fault function")
     sql("CREATE ROLE preview_owner NOLOGIN; CREATE ROLE preview_writer NOLOGIN; "

@@ -7,7 +7,7 @@ def run(sql, ready, ticket_from, checks):
     fields=[]
     slots={}
     for name,policy,revision in [('learned','none','not-applied'),('external','external','fixture-idf-r1'),
-                                 ('engine','engine','qdrant-edge:0.8.0')]:
+                                 ('engine','engine','qdrant-edge:0.9.0')]:
         c=dict(kind='learned_sparse',model_id='fixture-sparse',model_version='r1',tokenizer='fixture-tokenizer-r1',
                dimensions=4294967296,distance='dot',normalization='none',storage_precision='float32',
                vocabulary='fixture-vocabulary-r1',idf_policy=policy,idf_revision=revision,

@@ -329,7 +329,7 @@ def observe():
             source_ledger_recovery_verified=True, obsolete_native_incarnation_removed=True,
             source_final_keys=['1'])
     smoke = jsql("SELECT qdrant_internal.p0_engine_probe(120000)", timeout=135)
-    assert smoke["status"] == "passed" and smoke["engine_version"] == "0.8.0"
+    assert smoke["status"] == "passed" and smoke["engine_version"] == "0.9.0"
     write_owned(ARTIFACTS / "oom-replacement-engine.json", smoke)
     REPORT["counters_after_replacement_smoke"] = counters()
     assert REPORT["counters_after_replacement_smoke"]["oom_kill"] == REPORT["counters_after"]["oom_kill"]

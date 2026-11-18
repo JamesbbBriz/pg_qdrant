@@ -54,7 +54,7 @@ fn context<T>(result: Result<T, impl std::fmt::Display>, label: &str) -> Result<
 
 fn report(kind: &str, status: &str) -> Value {
     json!({
-        "schema_version":1,"engine_version":"0.8.0","kind":kind,"status":status,
+        "schema_version":1,"engine_version":"0.9.0","kind":kind,"status":status,
         "sql_integration_verified":false,"release_supported":false,
         "oom_verified":false,"power_loss_verified":false
     })

@@ -36,7 +36,7 @@ mod qdrant {
             "schema_version": 1,
             "extension_version": env!("CARGO_PKG_VERSION"),
             "stage": if cfg!(feature="p0-managed-helper") {"development_source_indexing"} else {"P0_feasibility"},
-            "engine": {"name": "qdrant-edge", "version": "0.8.0"},
+            "engine": {"name": "qdrant-edge", "version": "0.9.0"},
             "pgrx_version": "0.19.3",
             "cpu_admission": pg_qdrant_edge_probe::cpu_report(),
             "postgres_major": 17,

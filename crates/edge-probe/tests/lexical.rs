@@ -24,7 +24,7 @@ fn new_shard(path: &Path, sparse: &[&str]) -> EdgeShard {
                 .map(|name| (name.to_string(), EdgeSparseVectorParams::default()))
                 .collect(),
             max_search_threads: Some(2),
-            on_disk_payload: Some(false),
+            payload_memory: Some(qdrant_edge::Memory::Cached),
             wal_options: Some(WalOptions {
                 segment_capacity: 65_536,
                 segment_queue_len: 0,

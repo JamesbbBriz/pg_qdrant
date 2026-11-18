@@ -45,7 +45,7 @@ BEGIN
      'required_representation_kinds',m.required_kinds,'required_slot_ready',CASE WHEN index_name IS NULL THEN NULL ELSE required_ready END,
      'index_ready',CASE WHEN index_name IS NULL THEN NULL ELSE index_ready END,
      'admission_ready',CASE WHEN index_name IS NULL THEN NULL ELSE index_ready AND required_ready END,
-     'upstream_api_scope','pinned qdrant-edge 0.8.0 primitives; full capability acceptance remains open',
+     'upstream_api_scope','pinned qdrant-edge 0.9.0 primitives; full capability acceptance remains open',
      'release_validation_passed',false,'query_input_validation_required',true,
      'native_query_executed',false,'release_supported',false));
  END LOOP;

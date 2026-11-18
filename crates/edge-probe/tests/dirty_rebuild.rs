@@ -165,12 +165,12 @@ fn create(path: &Path, source: &Value) -> EdgeShard {
     pg_qdrant_edge_probe::cpu::require().expect("fixed Edge native CPU baseline");
     fs::create_dir(path).unwrap();
     let mut dense = EdgeVectorParams::builder(2, Distance::Dot).build();
-    dense.on_disk = Some(true);
+    dense.memory = Some(qdrant_edge::Memory::Cold);
     let shard = EdgeShard::new(
         path,
         EdgeConfig {
             vectors: HashMap::from([("dense".into(), dense)]),
-            on_disk_payload: Some(true),
+            payload_memory: Some(qdrant_edge::Memory::Cold),
             max_search_threads: Some(1),
             hnsw_config: Some(HnswIndexConfig {
                 max_indexing_threads: 1,
@@ -596,7 +596,7 @@ fn dirty_generation_is_refused_and_rebuilt_from_complete_source() {
     println!(
         "pg_qdrant_p0_dirty_rebuild_report={}",
         json!({
-            "status":"passed","engine_version":"0.8.0","capability_ids":["L01","L04","L05","L07"],
+            "status":"passed","engine_version":"0.9.0","capability_ids":["L01","L04","L05","L07"],
             "policy":"test_controller_dirty_refusal_then_complete_source_rebuild",
             "writer":{"termination_signal":9,"ready":ready},
             "preserved_generation":{"path":"generation-old","device":identity.dev(),"inode":identity.ino(),

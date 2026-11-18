@@ -72,7 +72,7 @@ fn metadata_corruption_and_unsafe_disk_environment_are_rejected() {
     );
     let report: serde_json::Value = serde_json::from_slice(&output.stdout).unwrap();
     assert_eq!(report["status"], "passed");
-    assert_eq!(report["engine_version"], "0.8.0");
+    assert_eq!(report["engine_version"], "0.9.0");
     let cases = report["cases"].as_array().unwrap();
     assert_eq!(cases.len(), 2);
     for case in cases {

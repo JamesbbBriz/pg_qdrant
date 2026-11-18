@@ -3,15 +3,15 @@
   "evidence_kind": "cargo_locked_profile_resolution_comparison",
   "target": "x86_64-unknown-linux-gnu",
   "baseline_profile": "direct-normal",
-  "cargo_lock_sha256": "79666ddb27e6f87bc84f1711bef5667bfe23422617d08c6f9131057f3f074e9c",
+  "cargo_lock_sha256": "53739d2e793fedb4b1b28b7d73842329c3e4f4ad4169a3d82418399c15df918a",
   "manifest_inputs": [
     {
       "path": "Cargo.toml",
-      "sha256": "41147677b739b22d21c724a7d0fee34989cf35cb7e8d4c9ac4d7a52f363b305c"
+      "sha256": "0794449cd8495dd99aaa3d6ca85074af5ff23853712e1745a1a8c46285141fe4"
     },
     {
       "path": "crates/edge-probe/Cargo.toml",
-      "sha256": "99118fc920d732fb569bc002276fcce78f06115505356b4b9591afaebdb0a066"
+      "sha256": "77bfb8dc0be8561c139e5cfcfba975ebf60344f92ea583b529aa7574fc44c9d8"
     },
     {
       "path": "crates/pg_qdrant/Cargo.toml",
@@ -19,7 +19,7 @@
     },
     {
       "path": "crates/pg_qdrant-helper/Cargo.toml",
-      "sha256": "d62c0a6eb4d50448e7949b2c9e7f7fd42e925fe32549dab695434618b7d30ff6"
+      "sha256": "36827e195e830979d1e6e69041fbf784ef2b86e448cca6a417c82fba57af5096"
     },
     {
       "path": "crates/pg_qdrant-protocol/Cargo.toml",
@@ -40,8 +40,8 @@
         "pg_qdrant/pg17",
         "pgrx/cshim"
       ],
-      "full_inventory_sha256": "27f2a284e0279e7bf12eb2d0dc6029cf91a0284b7a4fb8ef28437c4ec55ee5d7",
-      "package_count": 482,
+      "full_inventory_sha256": "90272d3e0e9a6fda0f67a9e316dcff135ce8db56b9c3918a5543356bfe5d99c3",
+      "package_count": 395,
       "registry_coordinates_checksums_match_direct_normal": true,
       "workspace_packages": [
         {
@@ -54,7 +54,7 @@
             "default"
           ],
           "dependencies": [
-            "qdrant-edge@0.8.0",
+            "qdrant-edge@0.9.0",
             "serde_json@1.0.151",
             "tempfile@3.27.0"
           ]
@@ -71,7 +71,7 @@
             "libc@0.2.189",
             "pg-qdrant-edge-probe@0.0.1",
             "pg-qdrant-protocol@0.0.1",
-            "qdrant-edge@0.8.0",
+            "qdrant-edge@0.9.0",
             "serde_json@1.0.151",
             "sha2@0.11.0",
             "tantivy-fst@0.5.0",
@@ -126,8 +126,8 @@
         "pg_qdrant/p0-fault-injection",
         "pgrx/cshim"
       ],
-      "full_inventory_sha256": "fb988fe0e7032ae78ed5230c2fde1efe8ebdf51e1ee46d2e9c231f79d84630db",
-      "package_count": 482,
+      "full_inventory_sha256": "f22dac3ba5a7ac4a0c27b275c03260d11a21a87363368b0edcd239ec89d522b8",
+      "package_count": 395,
       "registry_coordinates_checksums_match_direct_normal": true,
       "workspace_packages": [
         {
@@ -142,7 +142,7 @@
           ],
           "dependencies": [
             "libc@0.2.189",
-            "qdrant-edge@0.8.0",
+            "qdrant-edge@0.9.0",
             "serde_json@1.0.151",
             "tempfile@3.27.0"
           ]
@@ -159,7 +159,7 @@
             "libc@0.2.189",
             "pg-qdrant-edge-probe@0.0.1",
             "pg-qdrant-protocol@0.0.1",
-            "qdrant-edge@0.8.0",
+            "qdrant-edge@0.9.0",
             "serde_json@1.0.151",
             "sha2@0.11.0",
             "tantivy-fst@0.5.0",
@@ -236,8 +236,8 @@
         "pg_qdrant/p0-managed-helper",
         "pgrx/cshim"
       ],
-      "full_inventory_sha256": "85075e7befaa7682d6982da0b3f52d3f2798cd76f82c419d52da8ac672539407",
-      "package_count": 482,
+      "full_inventory_sha256": "910eb9b0e395aaeb23f672b62230c4e800cbe4f94ff7ab8f0d10ecd15425f9bf",
+      "package_count": 395,
       "registry_coordinates_checksums_match_direct_normal": true,
       "workspace_packages": [
         {
@@ -250,7 +250,7 @@
             "default"
           ],
           "dependencies": [
-            "qdrant-edge@0.8.0",
+            "qdrant-edge@0.9.0",
             "serde_json@1.0.151",
             "tempfile@3.27.0"
           ]
@@ -267,7 +267,7 @@
             "libc@0.2.189",
             "pg-qdrant-edge-probe@0.0.1",
             "pg-qdrant-protocol@0.0.1",
-            "qdrant-edge@0.8.0",
+            "qdrant-edge@0.9.0",
             "serde_json@1.0.151",
             "sha2@0.11.0",
             "tantivy-fst@0.5.0",
@@ -337,8 +337,8 @@
         "pg-qdrant-helper/p0-fault-injection",
         "pgrx/cshim"
       ],
-      "full_inventory_sha256": "7c391a88f44293ed3117bb26f77aece39c53cb6e3546572d95cb4fad2175ba8b",
-      "package_count": 482,
+      "full_inventory_sha256": "e08c4696e165b14e791086028db81953b3e1f67f81a68d5e2aa5e1080aeacdca",
+      "package_count": 395,
       "registry_coordinates_checksums_match_direct_normal": true,
       "workspace_packages": [
         {
@@ -353,7 +353,7 @@
           ],
           "dependencies": [
             "libc@0.2.189",
-            "qdrant-edge@0.8.0",
+            "qdrant-edge@0.9.0",
             "serde_json@1.0.151",
             "tempfile@3.27.0"
           ]
@@ -372,7 +372,7 @@
             "libc@0.2.189",
             "pg-qdrant-edge-probe@0.0.1",
             "pg-qdrant-protocol@0.0.1",
-            "qdrant-edge@0.8.0",
+            "qdrant-edge@0.9.0",
             "serde_json@1.0.151",
             "sha2@0.11.0",
             "tantivy-fst@0.5.0",

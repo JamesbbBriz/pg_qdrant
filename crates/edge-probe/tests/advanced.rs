@@ -63,11 +63,11 @@ impl Fixture {
         pg_qdrant_edge_probe::cpu::require().expect("fixed Edge native CPU baseline");
         let directory = tempfile::tempdir().expect("owned advanced-query fixture directory");
         let mut dense = EdgeVectorParams::builder(2, Distance::Dot).build();
-        dense.on_disk = Some(true);
+        dense.memory = Some(qdrant_edge::Memory::Cold);
         let config = EdgeConfig {
             vectors: HashMap::from([(SOURCE.to_owned(), dense)]),
             max_search_threads: Some(2),
-            on_disk_payload: Some(true),
+            payload_memory: Some(qdrant_edge::Memory::Cold),
             wal_options: Some(WalOptions {
                 segment_capacity: 65_536,
                 segment_queue_len: 0,
@@ -395,7 +395,7 @@ fn q07_root_mmr_is_bounded_and_preserves_original_similarity_scores() {
     eprintln!(
         "{}",
         json!({
-            "engine_version": "0.8.0", "observation": "root_mmr_projection",
+            "engine_version": "0.9.0", "observation": "root_mmr_projection",
             "requested_vectors": false, "returned_vectors": true,
             "sql_contract_verified": false
         })
@@ -469,8 +469,13 @@ fn q08_formula_uses_prefetched_scores_payload_defaults_and_real_errors() {
         .shard
         .query(absent)
         .expect_err("missing payload variable has no implicit default");
+    // 0.8.0 surfaced VariableTypeError. 0.9.0 evaluates formulas on its search
+    // pool and reports the aborted evaluation as Cancelled; it is still an error.
     assert!(
-        matches!(error, OperationError::VariableTypeError { .. }),
+        matches!(
+            error,
+            OperationError::VariableTypeError { .. } | OperationError::Cancelled { .. }
+        ),
         "{error}"
     );
 
@@ -503,8 +508,12 @@ fn q08_formula_uses_prefetched_scores_payload_defaults_and_real_errors() {
         .shard
         .query(zero_divisor)
         .expect_err("nonfinite Formula is an error");
+    // 0.9.0 reports the aborted pool evaluation as Cancelled (see above).
     assert!(
-        matches!(error, OperationError::NonFiniteNumber { .. }),
+        matches!(
+            error,
+            OperationError::NonFiniteNumber { .. } | OperationError::Cancelled { .. }
+        ),
         "{error}"
     );
 }

@@ -38,7 +38,7 @@ fn fixture(path: &Path) -> EdgeShard {
                 EdgeVectorParams::builder(2, Distance::Dot).build(),
             )]),
             max_search_threads: Some(2),
-            on_disk_payload: Some(false),
+            payload_memory: Some(qdrant_edge::Memory::Cached),
             wal_options: Some(WalOptions {
                 segment_capacity: 65_536,
                 segment_queue_len: 0,
