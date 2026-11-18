@@ -15,7 +15,8 @@ class NativeArtifacts(unittest.TestCase):
         self.addCleanup(self.directory.cleanup)
         self.root = Path(self.directory.name)
         self.target = self.root / "target"
-        for name in ("debug/pg-qdrant-edge-probe", "debug/pg_qdrant_p0_helper",
+        for name in ("debug/pg-qdrant-edge-probe", "helper/debug/pg_qdrant_p0_helper",
+                     "helper/debug/build/qdrant-edge-9/out/native-sse.o",
                      "debug/build/qdrant-edge-1/out/native-sse.o", "debug/build/qdrant-edge-2/out/native-avx2.o",
                      "debug/build/pgrx-pg-sys-1/stderr", "debug/build/pgrx-pg-sys-1/out/pg17.rs",
                      "debug/deps/intermediate.rlib", "debug/deps/unit-test"):
@@ -27,7 +28,9 @@ class NativeArtifacts(unittest.TestCase):
         destination = self.root / "exported"
         report = export(self.target, destination, helper=True)
         paths = {item["path"] for item in report["files"]}
-        self.assertEqual(len(paths), 6)
+        self.assertEqual(len(paths), 7)
+        self.assertIn("helper/debug/pg_qdrant_p0_helper", paths)
+        self.assertIn("helper/debug/build/qdrant-edge-9/out/native-sse.o", paths)
         self.assertIn("debug/build/qdrant-edge-2/out/native-avx2.o", paths)
         self.assertIn("debug/build/pgrx-pg-sys-1/out/pg17.rs", paths)
         self.assertFalse((destination / "debug/deps").exists())
@@ -39,7 +42,7 @@ class NativeArtifacts(unittest.TestCase):
         with self.assertRaisesRegex(RuntimeError, "byte budget"):
             export(self.target, destination, helper=True, maximum=1)
         self.assertFalse(destination.exists())
-        (self.target / "debug/pg_qdrant_p0_helper").unlink()
+        (self.target / "helper/debug/pg_qdrant_p0_helper").unlink()
         with self.assertRaisesRegex(ValueError, "missing"):
             export(self.target, destination, helper=True)
         self.assertFalse(destination.exists())
@@ -58,7 +61,7 @@ class NativeArtifacts(unittest.TestCase):
         destination = self.root / "exported"
         report = export(self.target, destination, helper=True)
         paths = {item["path"] for item in report["files"]}
-        self.assertEqual(len(paths), 12)
+        self.assertEqual(len(paths), 13)
         self.assertTrue(set(modern) <= paths)
         self.assertIn("debug/build/pgrx-pg-sys-1/stderr", paths)
         self.assertEqual(native_build_directories(destination / "debug/build"),

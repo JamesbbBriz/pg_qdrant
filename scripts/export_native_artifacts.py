@@ -10,29 +10,35 @@ import shutil
 MAX_BYTES = 2 * 1024**3
 
 
-def export(target, destination, *, helper=False, maximum=MAX_BYTES):
+def export(target, destination, *, helper=False, profile="debug", maximum=MAX_BYTES):
     for path in [target, *target.parents, destination, *destination.parents]:
         if path.is_symlink() or (hasattr(path, "is_junction") and path.is_junction()):
             raise ValueError("artifact links are unsupported")
     if destination.exists():
         raise ValueError("artifact destination must not exist")
-    build = target / "debug/build"
-    required = [target / "debug/pg-qdrant-edge-probe"]
+    if profile not in ("debug", "release"):
+        raise ValueError("profile must be debug or release")
+    build = target / profile / "build"
+    required = [target / profile / "pg-qdrant-edge-probe"]
+    # The helper has its own target directory because it uses different rustflags.
+    roots = [(build, ("qdrant-edge", "pgrx-pg-sys"))]
     if helper:
-        required.append(target / "debug/pg_qdrant_p0_helper")
-    if not build.is_dir() or any(not item.is_file() for item in required):
+        required.append(target / "helper" / profile / "pg_qdrant_p0_helper")
+        roots.append((target / "helper" / profile / "build", ("qdrant-edge",)))
+    if any(not root.is_dir() for root, _ in roots) or any(not item.is_file() for item in required):
         raise ValueError("required runtime or audit artifact missing")
     # Preserve every Edge C-object directory and every pgrx bindings/trace
-    # directory used by the unchanged native CPU and build-report checks.
+    # directory used by the native CPU and build-report checks.
     audit = []
-    for package in ("qdrant-edge", "pgrx-pg-sys"):
-        # Cargo supports both build/package-hash and build/package/hash.
-        directories = sorted([*build.glob(package + "-*"),
-                              *([build / package] if (build / package).exists() else [])])
-        if not directories:
-            raise ValueError("required native audit directories missing")
-        for directory in directories:
-            audit.extend([directory, *sorted(directory.rglob("*"))])
+    for root, packages in roots:
+        for package in packages:
+            # Cargo supports both build/package-hash and build/package/hash.
+            directories = sorted([*root.glob(package + "-*"),
+                                  *([root / package] if (root / package).exists() else [])])
+            if not directories:
+                raise ValueError("required native audit directories missing")
+            for directory in directories:
+                audit.extend([directory, *sorted(directory.rglob("*"))])
     paths = [*required, *audit]
     files = []
     for path in paths:
@@ -75,6 +81,7 @@ if __name__ == "__main__":
     parser.add_argument("--target", type=Path, required=True)
     parser.add_argument("--destination", type=Path, required=True)
     parser.add_argument("--helper", action="store_true")
+    parser.add_argument("--profile", choices=("debug", "release"), default="debug")
     args = parser.parse_args()
-    result = export(args.target, args.destination, helper=args.helper)
+    result = export(args.target, args.destination, helper=args.helper, profile=args.profile)
     print(json.dumps({"exported_bytes": result["bytes"], "files": len(result["files"])}))

@@ -1,7 +1,9 @@
-//! Conservative runtime admission for the fixed Edge 0.8.0 native build.
+//! Conservative runtime admission for the Edge native build and the helper.
 //!
-//! Upstream compiles both x86 quantization C objects with `-march=haswell`.
-//! This guard is not an x86-64-v3 declaration or a CPU portability benchmark.
+//! Upstream compiles both x86 quantization C objects with `-march=haswell`,
+//! and the managed helper binary is compiled with `-Ctarget-cpu=x86-64-v3`.
+//! The required set below is a superset of x86-64-v3. The extension loaded by
+//! PostgreSQL stays generic and runs this check before spawning the helper.
 //! Rust feature detection includes OS state for AVX-family execution; the two
 //! extra CPUID bits below describe hardware features only. There is no bypass.
 

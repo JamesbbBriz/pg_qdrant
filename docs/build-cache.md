@@ -151,3 +151,24 @@ The dated Cranelift preview failed the actual callback-unwinding probe with
 exit 101 and is not selected. No panic-abort workaround is used. The workspace
 minimum Rust version remains 1.96; historical evidence retains its original
 compiler and does not qualify the new default automatically.
+
+## Build profiles and parallelism
+
+The measurements above used two CPUs, eight GiB and two Cargo jobs with debug
+binaries. The current defaults raise throughput within the 9 GiB WSL budget:
+
+| Setting | Value |
+| --- | --- |
+| Dedicated builder `pg-qdrant-bounded-v2` | 8 CPUs, 7 GiB memory and swap |
+| `CARGO_BUILD_JOBS` (`PGQ_BUILD_JOBS`) | 8 |
+| Shipped and CI binaries (`PGQ_PROFILE`) | `release`: `opt-level=3`, thin LTO, one codegen unit, unwind |
+| Helper CPU target (`PGQ_HELPER_CPU`) | `x86-64-v3`, in its own `target/helper` directory; the extension stays generic |
+| In-image test chain (`PGQ_RUN_TESTS`) | 1 in CI; 0 skips `cargo fmt/test` for image-only rebuilds |
+| Dev profile dependencies | `opt-level=2`, compiled once and cached |
+
+The builder rename invalidates the previous builder's cache, and the target
+cache id moved to `pgq-rust-1.99-pg17-pgrx0.19.3-v2`. SQL verification scripts
+are copied after compilation, so editing only `crates/pg_qdrant/tests` reuses
+the native layer. The development loop in `scripts/dev.py` keeps one container
+with incremental compilation and named-volume caches; it shares the local CI
+run lock so the two never compete for memory, and it produces no CI evidence.

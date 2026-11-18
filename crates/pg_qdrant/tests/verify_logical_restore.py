@@ -12,7 +12,7 @@ def run(sql, ready, ticket_from, checks, spawn, finish, wait_session):
     suffix = secrets.token_hex(6)
     source_database = 'pgq_dump_source_' + suffix
     restored_database = 'pgq_dump_restored_' + suffix
-    dump = Path('/src/artifacts') / ('source-restore-' + suffix + '.dump')
+    dump = Path(os.environ.get('PG_QDRANT_ARTIFACT_DIR', '/src/artifacts')) / ('source-restore-' + suffix + '.dump')
     declaration = "qdrant.create_index('restored_docs','restored_docs','id','{\"text\":{\"fields\":[\"body\"]}}')"
 
     def trigger_ids():

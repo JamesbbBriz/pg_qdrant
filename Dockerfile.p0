@@ -44,7 +44,7 @@ RUN cp /opt/pg_qdrant_native/postgresql.asc /usr/share/keyrings/postgresql.asc \
 ENV CARGO_HOME=/opt/cargo RUSTUP_HOME=/opt/rustup
 ENV PATH=/opt/cargo/bin:/usr/lib/postgresql/17/bin:${PATH}
 ENV PGRX_PG_CONFIG_PATH=/usr/lib/postgresql/17/bin/pg_config
-ENV CARGO_BUILD_JOBS=2 CARGO_HTTP_MULTIPLEXING=false
+ENV CARGO_HTTP_MULTIPLEXING=false
 
 RUN curl --fail --silent --show-error \
     https://static.rust-lang.org/rustup/archive/1.29.1/x86_64-unknown-linux-gnu/rustup-init \
@@ -59,46 +59,66 @@ RUN cargo install cargo-pgrx --version 0.19.3 --locked
 FROM ${PG_QDRANT_BUILD_TOOLS} AS verification
 WORKDIR /src
 COPY Cargo.toml Cargo.lock rust-toolchain.toml ./
-COPY crates/ crates/
+# SQL verification scripts are read at run time. Keeping them out of the
+# compile layer lets a test-only edit reuse the native build.
+COPY --exclude=crates/pg_qdrant/tests crates/ crates/
 COPY scripts/export_native_artifacts.py /opt/pgq-export-native.py
 # Cargo fingerprints distinguish profiles, features, rustflags and crate inputs.
 ARG P0_FAULTS=0
 ARG P0_HELPER=0
-ARG PGQ_TARGET_CACHE=pgq-rust-1.99-pg17-pgrx0.19.3-v1
-ARG PGQ_RUSTFLAGS=-Cpanic=unwind
-ENV RUSTFLAGS=${PGQ_RUSTFLAGS}
-ENV CARGO_INCREMENTAL=0
+# release (shipped, CI default) or debug (cargo dev profile).
+ARG PGQ_PROFILE=release
+# Only the out-of-process helper, which runs Edge and Tantivy, targets
+# x86-64-v3. The extension loaded into PostgreSQL stays generic x86-64 and
+# checks CPUID before it spawns the helper. Its separate target directory keeps
+# both rustflag sets cached.
+ARG PGQ_HELPER_CPU=x86-64-v3
+ARG PGQ_RUN_TESTS=1
+ARG PGQ_BUILD_JOBS=8
+ARG PGQ_TARGET_CACHE=pgq-rust-1.99-pg17-pgrx0.19.3-v2
+ENV RUSTFLAGS=-Cpanic=unwind CARGO_INCREMENTAL=0 CARGO_BUILD_JOBS=${PGQ_BUILD_JOBS} \
+    PGQ_PROFILE_DIR=${PGQ_PROFILE}
 RUN --mount=type=cache,id=${PGQ_TARGET_CACHE},target=/src/target,sharing=locked \
     --mount=type=cache,id=pgq-registry-1.99-v1,target=/opt/cargo/registry,sharing=locked \
-    cargo fmt --all -- --check \
-    && cargo test --locked -p pg-qdrant-protocol \
-    && cargo run --locked -p pg-qdrant-edge-probe -- --cpu-check >/tmp/cpu-admission.json \
-    && cargo test --locked -p pg-qdrant-edge-probe -- --test-threads=1 \
-    && cargo test --locked -p pg-qdrant-helper --test supervisor_child \
-    && cargo test --locked -p pg-qdrant-helper --bin pg_qdrant_p0_helper \
-    && cargo run --locked -p pg-qdrant-edge-probe >/tmp/edge-probe.json \
+    case "${PGQ_PROFILE}" in \
+      release) pgq_cargo_profile=release; pgq_pgrx_profile=--release ;; \
+      debug) pgq_cargo_profile=dev; pgq_pgrx_profile= ;; \
+      *) echo "PGQ_PROFILE must be release or debug" >&2; exit 2 ;; \
+    esac \
+    && if [ "${PGQ_RUN_TESTS}" = 1 ]; then \
+         cargo fmt --all -- --check \
+         && cargo test --locked -p pg-qdrant-protocol \
+         && cargo run --locked -p pg-qdrant-edge-probe -- --cpu-check >/tmp/cpu-admission.json \
+         && cargo test --locked -p pg-qdrant-edge-probe -- --test-threads=1 \
+         && cargo test --locked -p pg-qdrant-helper --test supervisor_child \
+         && cargo test --locked -p pg-qdrant-helper --bin pg_qdrant_p0_helper \
+         && cargo run --locked -p pg-qdrant-edge-probe >/tmp/edge-probe.json; \
+       fi \
+    && cargo build --locked --profile "${pgq_cargo_profile}" -p pg-qdrant-edge-probe \
     && pgq_features=pg17 \
     && if [ "${P0_FAULTS}" = 1 ]; then \
-         pgq_features="${pgq_features} p0-fault-injection" \
-         && cargo test --locked -p pg-qdrant-edge-probe \
-           --features p0-fault-injection --lib oom_probe::tests; \
+         pgq_features="${pgq_features} p0-fault-injection"; \
+         if [ "${PGQ_RUN_TESTS}" = 1 ]; then \
+           cargo test --locked -p pg-qdrant-edge-probe \
+             --features p0-fault-injection --lib oom_probe::tests; \
+         fi; \
        fi \
     && if [ "${P0_HELPER}" = 1 ]; then \
-         pgq_features="${pgq_features} p0-managed-helper"; \
-         if [ "${P0_FAULTS}" = 1 ]; then \
-           cargo build --locked -p pg-qdrant-helper --features p0-fault-injection; \
-         else \
-           cargo build --locked -p pg-qdrant-helper; \
-         fi \
-         && install -m 755 target/debug/pg_qdrant_p0_helper \
+         pgq_features="${pgq_features} p0-managed-helper" \
+         && pgq_helper_features= \
+         && if [ "${P0_FAULTS}" = 1 ]; then pgq_helper_features="--features=p0-fault-injection"; fi \
+         && RUSTFLAGS="-Cpanic=unwind -Ctarget-cpu=${PGQ_HELPER_CPU}" \
+            cargo build --locked --profile "${pgq_cargo_profile}" --target-dir target/helper \
+              -p pg-qdrant-helper ${pgq_helper_features} \
+         && install -m 755 "target/helper/${PGQ_PROFILE}/pg_qdrant_p0_helper" \
            "$("${PGRX_PG_CONFIG_PATH}" --bindir)/pg_qdrant_p0_helper"; \
        fi \
-    && cargo pgrx install --manifest-path crates/pg_qdrant/Cargo.toml \
+    && cargo pgrx install --manifest-path crates/pg_qdrant/Cargo.toml ${pgq_pgrx_profile} \
          --no-default-features --features "${pgq_features}" \
          --pg-config "${PGRX_PG_CONFIG_PATH}" --cargo=--locked \
     && pgq_export_helper= \
     && if [ "${P0_HELPER}" = 1 ]; then pgq_export_helper=--helper; fi \
-    && python3 /opt/pgq-export-native.py --target target \
+    && python3 /opt/pgq-export-native.py --target target --profile "${PGQ_PROFILE}" \
          --destination /opt/pgq-verified-target ${pgq_export_helper}
 # Immutable image artifacts keep existing CPU and fault probes independent of
 # the mutable compiler cache, which is never mounted into a database process.
@@ -112,8 +132,12 @@ RUN --mount=type=cache,id=pgq-registry-1.99-v1,target=/opt/cargo/registry,sharin
 RUN rm -rf /opt/cargo/registry && ln -s /opt/pgq-verified-registry /opt/cargo/registry
 ENV PG_QDRANT_MANAGED_HELPER=${P0_HELPER}
 RUN mkdir -p /src/artifacts \
-    && target/debug/pg-qdrant-edge-probe --cpu-check >/src/artifacts/cpu-admission.json \
-    && python3 scripts/check_native_cpu.py >/src/artifacts/native-cpu-objects.json \
+    && "target/${PGQ_PROFILE_DIR}/pg-qdrant-edge-probe" --cpu-check >/src/artifacts/cpu-admission.json \
+    && pgq_cpu_roots="--build-root target/${PGQ_PROFILE_DIR}/build" \
+    && if [ "${P0_HELPER}" = 1 ]; then \
+         pgq_cpu_roots="${pgq_cpu_roots} --build-root target/helper/${PGQ_PROFILE_DIR}/build"; \
+       fi \
+    && python3 scripts/check_native_cpu.py ${pgq_cpu_roots} >/src/artifacts/native-cpu-objects.json \
     && dpkg-query -W -f='${binary:Package}\t${Version}\n' >/src/artifacts/native-packages.tsv \
     && python3 /opt/pg_qdrant_native/verify_native.py installed \
        --expected /opt/pg_qdrant_native/expected-installed.tsv \
@@ -130,12 +154,12 @@ RUN mkdir -p /src/artifacts \
          set -- "$@" --helper "$("${PGRX_PG_CONFIG_PATH}" --bindir)/pg_qdrant_p0_helper"; \
        fi \
     && if [ "${P0_FAULTS}" = 1 ]; then pgq_profile="${pgq_profile}-fault"; fi \
-    && for pgq_trace in target/debug/build/pgrx-pg-sys-*/stderr \
-         target/debug/build/pgrx-pg-sys/*/run/stderr; do \
+    && for pgq_trace in target/${PGQ_PROFILE_DIR}/build/pgrx-pg-sys-*/stderr \
+         target/${PGQ_PROFILE_DIR}/build/pgrx-pg-sys/*/run/stderr; do \
          if [ -f "${pgq_trace}" ]; then set -- "$@" --pgrx-build-stderr "${pgq_trace}"; fi; \
        done \
-    && for pgq_binding in target/debug/build/pgrx-pg-sys-*/out/pg17.rs \
-         target/debug/build/pgrx-pg-sys/*/out/pg17.rs; do \
+    && for pgq_binding in target/${PGQ_PROFILE_DIR}/build/pgrx-pg-sys-*/out/pg17.rs \
+         target/${PGQ_PROFILE_DIR}/build/pgrx-pg-sys/*/out/pg17.rs; do \
          if [ -f "${pgq_binding}" ]; then set -- "$@" --bindings-artifact "${pgq_binding}"; fi; \
        done \
     && python3 scripts/native_build_report.py "$@" --profile "${pgq_profile}" \

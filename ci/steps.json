@@ -130,7 +130,7 @@
         "requires": [
           "engine_helper_normal_image"
         ],
-        "command": "docker create --label io.pg_qdrant.ci.lifecycle=1 --label io.pg_qdrant.ci=${PGQ_RUN_ID} --name pg-qdrant-p0-helper-normal-pipes-run-${PGQ_RUN_ID} --memory=5g --cpus=2 --network=none \\\n  pg-qdrant-p0-helper-normal-${PGQ_RUN_ID} python3 crates/pg_qdrant-helper/tests/probe.py \\\n  target/debug/pg_qdrant_p0_helper --out /src/artifacts/helper-pipes.json\ndocker start --attach pg-qdrant-p0-helper-normal-pipes-run-${PGQ_RUN_ID}\n"
+        "command": "docker create --label io.pg_qdrant.ci.lifecycle=1 --label io.pg_qdrant.ci=${PGQ_RUN_ID} --name pg-qdrant-p0-helper-normal-pipes-run-${PGQ_RUN_ID} --memory=5g --cpus=2 --network=none \\\n  pg-qdrant-p0-helper-normal-${PGQ_RUN_ID} python3 crates/pg_qdrant-helper/tests/probe.py \\\n  /usr/lib/postgresql/17/bin/pg_qdrant_p0_helper --out /src/artifacts/helper-pipes.json\ndocker start --attach pg-qdrant-p0-helper-normal-pipes-run-${PGQ_RUN_ID}\n"
       },
       {
         "id": "engine_19",
@@ -160,7 +160,7 @@
         "requires": [
           "engine_helper_fault_image"
         ],
-        "command": "docker create --label io.pg_qdrant.ci.lifecycle=1 --label io.pg_qdrant.ci=${PGQ_RUN_ID} --name pg-qdrant-p0-helper-fault-pipes-run-${PGQ_RUN_ID} --memory=5g --cpus=2 --network=none \\\n  pg-qdrant-p0-helper-${PGQ_RUN_ID} python3 crates/pg_qdrant-helper/tests/probe.py \\\n  target/debug/pg_qdrant_p0_helper --faults --out /src/artifacts/helper-fault-pipes.json\ndocker start --attach pg-qdrant-p0-helper-fault-pipes-run-${PGQ_RUN_ID}\n"
+        "command": "docker create --label io.pg_qdrant.ci.lifecycle=1 --label io.pg_qdrant.ci=${PGQ_RUN_ID} --name pg-qdrant-p0-helper-fault-pipes-run-${PGQ_RUN_ID} --memory=5g --cpus=2 --network=none \\\n  pg-qdrant-p0-helper-${PGQ_RUN_ID} python3 crates/pg_qdrant-helper/tests/probe.py \\\n  /usr/lib/postgresql/17/bin/pg_qdrant_p0_helper --faults --out /src/artifacts/helper-fault-pipes.json\ndocker start --attach pg-qdrant-p0-helper-fault-pipes-run-${PGQ_RUN_ID}\n"
       },
       {
         "id": "engine_23",

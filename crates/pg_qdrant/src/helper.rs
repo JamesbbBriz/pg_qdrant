@@ -145,6 +145,15 @@ impl Supervisor {
     }
 
     fn spawn(&mut self) -> Result<(), ProbeError> {
+        // The helper is compiled for x86-64-v3. Refuse here, in generically
+        // compiled code, instead of letting the child die on an illegal instruction.
+        pg_qdrant_edge_probe::cpu::require().map_err(|message| {
+            ProbeError::new(
+                "cpu_unsupported",
+                message,
+                "The managed helper requires an x86-64-v3 (Haswell or newer) CPU with OS AVX support.",
+            )
+        })?;
         let mut command = Command::new(&self.executable);
         command
             .arg(&self.owner_path)

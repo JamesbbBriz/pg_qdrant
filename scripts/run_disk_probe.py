@@ -267,7 +267,8 @@ def main() -> None:
     observation_profile = "full_text_128_capacity_refusal" if refusal else profile
     kind = CAPACITY_REFUSAL_KIND if refusal else "edge_disk_fixture_probe" if args.clean else "edge_enospc_probe"
     before = observe_provisioned_tmpfs(observation_profile) if refusal else None
-    report = run_probe(["target/debug/pg-qdrant-edge-probe", flag],
+    probe = f"target/{os.environ.get('PGQ_PROFILE_DIR', 'debug')}/pg-qdrant-edge-probe"
+    report = run_probe([probe, flag],
                        required_profile=profile, required_kind=kind)
     report["requested_experiment"] = {"kind": kind, "profile": profile, "clean_control": args.clean,
                                       "capacity_refusal_characterization": refusal}

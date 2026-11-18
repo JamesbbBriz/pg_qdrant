@@ -55,9 +55,11 @@ def native_build_directories(build_root: Path) -> list[Path]:
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--build-root", type=Path, default=Path("target/debug/build"))
+    parser.add_argument("--build-root", type=Path, action="append",
+                        help="Cargo build directory; repeat for the separate helper target")
     args = parser.parse_args()
-    directories = native_build_directories(args.build_root)
+    roots = args.build_root or [Path("target/debug/build")]
+    directories = sorted({directory for root in roots for directory in native_build_directories(root)})
     if not 1 <= len(directories) <= 8:
         raise ValueError("Expected one to eight selected Edge native build directories")
     records = []

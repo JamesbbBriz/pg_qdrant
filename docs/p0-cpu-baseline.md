@@ -52,11 +52,15 @@ the same check; the compile-only method inventory remains unexecuted.
 cargo run --locked -p pg-qdrant-edge-probe -- --cpu-check
 ```
 
-The guarded baseline uses the declared generic Rust target. Global
-`target-cpu=native` or manually enabled Rust target features are outside it:
-standard feature detection can be constant-folded for compile-time features,
-and unrelated generated code can run before a runtime check. The fixed build
-must not gain those overrides implicitly.
+The extension loaded into PostgreSQL uses the generic Rust target. Only the
+managed helper binary is compiled with `-Ctarget-cpu=x86-64-v3`: it runs Edge,
+Tantivy and the query hot paths in a separate process. The admission set above
+is a superset of x86-64-v3, so the helper adds no new hardware requirement.
+Because compile-time features can be constant-folded and generated code may run
+before any runtime check, the generically compiled extension checks admission
+before it spawns the helper and refuses with `cpu_unsupported` instead of
+letting the helper fault on an illegal instruction. Global `target-cpu=native`
+remains outside the policy because it would make artifacts host-specific.
 
 ## HLE disposition and native object audit
 

@@ -14,11 +14,14 @@ from ci_cache import GiB, Store, cache_root, checked_child
 from ci_resources import docker
 
 ROOT = Path(__file__).resolve().parents[1]
-BUILDER = "pg-qdrant-bounded-v1"
+BUILDER = "pg-qdrant-bounded-v2"
 NODE = BUILDER + "0"
 CONTAINER = "buildx_buildkit_" + NODE
 BUILDKIT = "moby/buildkit:v0.34.0@sha256:b059f8d7226d0b326bc871af489a5dddf65e36af4d20d14251b072974d9ee87c"
 MAXIMUM = 24 * GiB
+# WSL keeps 9 GiB in total; leave headroom for dockerd and the dev container.
+MEMORY = 7 * GiB
+CPU_QUOTA = 800000  # eight CPUs at the 100 ms period
 RESERVE = 40 * GiB
 
 
@@ -28,15 +31,15 @@ def ensure_builder():
     if present.returncode:
         subprocess.run(["docker", "buildx", "create", "--name", BUILDER, "--node", NODE,
             "--driver", "docker-container", "--buildkitd-config", str(config),
-            "--driver-opt", "image=" + BUILDKIT, "--driver-opt", "memory=8g",
-            "--driver-opt", "memory-swap=8g", "--driver-opt", "cpu-period=100000",
-            "--driver-opt", "cpu-quota=200000", "--driver-opt", "restart-policy=no"], check=True, timeout=45)
+            "--driver-opt", "image=" + BUILDKIT, "--driver-opt", "memory=7g",
+            "--driver-opt", "memory-swap=7g", "--driver-opt", "cpu-period=100000",
+            "--driver-opt", f"cpu-quota={CPU_QUOTA}", "--driver-opt", "restart-policy=no"], check=True, timeout=45)
     subprocess.run(["docker", "buildx", "inspect", BUILDER, "--bootstrap"], check=True, timeout=180)
     data = json.loads(docker("inspect", CONTAINER))[0]
     policy = data["HostConfig"]
-    if (data["Config"]["Image"] != BUILDKIT or policy["Memory"] != 8 * GiB
-            or policy["MemorySwap"] != 8 * GiB or policy["CpuPeriod"] != 100000
-            or policy["CpuQuota"] != 200000 or policy["RestartPolicy"]["Name"] != "no"):
+    if (data["Config"]["Image"] != BUILDKIT or policy["Memory"] != MEMORY
+            or policy["MemorySwap"] != MEMORY or policy["CpuPeriod"] != 100000
+            or policy["CpuQuota"] != CPU_QUOTA or policy["RestartPolicy"]["Name"] != "no"):
         raise RuntimeError("dedicated builder identity or resource policy changed")
     observed = docker("exec", CONTAINER, "cat", "/etc/buildkit/buildkitd.toml")
     # buildx may normalize line endings but must retain this exact policy.
