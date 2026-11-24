@@ -7,15 +7,23 @@ partial L07/P3-GENERATION implementation, not full P3 acceptance.
 
 ## Helper process limit
 
-The Linux helper sets both soft and hard `RLIMIT_AS` to at most 8 GiB before
+The Linux helper sets both soft and hard `RLIMIT_AS` to at most 64 GiB before
 creating native threads or opening an engine. A tighter inherited administrator
-limit is preserved; less than 512 MiB refuses startup. Failure to install or
+limit is preserved; less than 1 GiB refuses startup. Failure to install or
 verify the limit refuses the ready handshake. The PostgreSQL supervisor requires
 the observed limit in that handshake and exposes active `helper_resource_limits`
 in index owner status. PostgreSQL backend/supervisor limits are unchanged.
 
 This bounds virtual address space, including libraries, stacks and file-backed
 mmap. It is not an RSS/cgroup budget or an index sizing recommendation.
+Edge maps every segment file, so the limit also bounds the mapped index data of
+one database. A freshly opened small shard reserves about 440 MiB (measured on
+Edge 0.9.0: payload, payload-index and vector gridstore pages of 2–32 MiB each,
+two 32 MiB WAL segments) while its RSS stays near 7 MiB. The previous 8 GiB
+ceiling therefore failed at about 18 open indexes, below the 32-shard admission
+limit. Before opening another shard the helper requires 512 MiB of free address
+space under the active limit and otherwise refuses with `helper_resource_limit`
+instead of failing inside an Edge mapping.
 Linux returns ENOMEM for address-space allocations exceeding the limit;
 native allocation failures can still abort the helper. Such failure cannot
 produce a successful flush receipt, and existing dirty-epoch reconstruction
@@ -28,7 +36,7 @@ before creating engine threads. A refused setting refuses startup. The ready
 handshake exposes `glibc_arena_max=2`; this policy applies only after exec and
 does not change PostgreSQL allocation. It limits allocator arenas, not live
 allocation bytes, file mappings, total threads or RSS. Other libc builds remain
-unverified. The 8 GiB address-space limit and tighter inherited limits remain
+unverified. The 64 GiB address-space limit and tighter inherited limits remain
 unchanged. See the [GNU libc allocator contract](https://sourceware.org/glibc/manual/latest/html_node/Malloc-Tunable-Parameters.html).
 
 The private fault build probes a real oversized mmap without touching physical

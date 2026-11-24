@@ -4,7 +4,8 @@ use pg_qdrant_protocol::{
     DiscoveryStrategy, PayloadKind, ProbeError, RecommendationStrategy, RepresentationContract,
     RepresentationQuery, RepresentationVector, SOURCE_CONTRACT_VERSION, SourceBatch,
     SourceDiscovery, SourceFeedback, SourceFusion, SourceGroups, SourceLexical, SourceMatrix,
-    SourceMmr, SourcePredicates, SourceRecommendation,
+    SourceMmr, SourcePredicates, SourceRecommendation, EngineConfig, SourceSearchParams,
+    VectorEngineConfig,
 };
 use qdrant_edge::EdgeShardRead;
 use qdrant_edge::bm25_embed::EdgeBm25;
@@ -15,7 +16,8 @@ use qdrant_edge::{
     MultiVectorConfig, NaiveFeedbackStrategy, NamedQuery, PointId, PointInsertOperations,
     PointOperations, PointStruct, Prefetch, QueryEnum, QueryRequest, RecommendQuery,
     RetrieveRequest, ScoringQuery, SearchParams, UpdateOperation, Vector, VectorInternal, Vectors,
-    WithPayloadInterface,
+    WithPayloadInterface, AcornSearchParams, HnswIndexConfig, QuantizationSearchParams,
+    ResourceBudget,
 };
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
@@ -31,6 +33,64 @@ struct SourceShard {
     lexical_ready: bool,
     payload_contract: BTreeMap<String, PayloadKind>,
     payload_ready: bool,
+    engine: EngineConfig,
+    /// Set by a flushed write; cleared after an idle optimization pass.
+    needs_optimize: bool,
+}
+
+macro_rules! engine_value {
+    ($value:expr, $what:literal) => {
+        serde_json::from_value($value)
+            .map_err(|e| ProbeError::invalid(&format!(concat!("invalid engine ", $what, ": {}"), e)))
+    };
+}
+
+/// Apply per-generation layout overrides using Edge's own serde shapes. HNSW
+/// settings merge over the engine defaults so callers may set only `m`.
+fn apply_vector_engine(
+    params: &mut EdgeVectorParams,
+    config: &VectorEngineConfig,
+) -> Result<(), ProbeError> {
+    if let Some(hnsw) = &config.hnsw_config {
+        let mut merged = serde_json::to_value(HnswIndexConfig::default()).map_err(error)?;
+        let (Some(base), Some(overrides)) = (merged.as_object_mut(), hnsw.as_object()) else {
+            return Err(ProbeError::invalid("engine hnsw_config must be an object"));
+        };
+        base.extend(overrides.clone());
+        params.hnsw_config = Some(engine_value!(merged, "hnsw_config")?);
+    }
+    if let Some(quantization) = &config.quantization_config {
+        params.quantization_config =
+            Some(engine_value!(quantization.clone(), "quantization_config")?);
+    }
+    if let Some(datatype) = &config.datatype {
+        params.datatype = Some(engine_value!(json!(datatype), "datatype")?);
+    }
+    if let Some(memory) = &config.memory {
+        params.memory = Some(engine_value!(json!(memory), "memory")?);
+    }
+    Ok(())
+}
+
+fn search_params(params: &SourceSearchParams, idf: Option<IdfParams>) -> SearchParams {
+    SearchParams {
+        exact: params.exact,
+        hnsw_ef: params.hnsw_ef,
+        indexed_only: false,
+        acorn: params.acorn.map(|enable| AcornSearchParams {
+            enable,
+            max_selectivity: None,
+        }),
+        quantization: params
+            .quantization
+            .as_ref()
+            .map(|q| QuantizationSearchParams {
+                ignore: q.ignore,
+                rescore: q.rescore,
+                oversampling: q.oversampling,
+            }),
+        idf,
+    }
 }
 
 pub struct SourceOwner {
@@ -66,6 +126,26 @@ fn identity(index: u64, generation: &str, epoch: &str) -> Result<String, ProbeEr
 }
 
 impl SourceOwner {
+    /// Run Edge's optimizers (segment merge, vacuum, HNSW and quantization
+    /// builds) for one written shard while the supervisor is idle. The pass is
+    /// synchronous; a request arriving meanwhile waits for it. Returns the
+    /// shard key and outcome, or None when nothing needed optimization.
+    pub fn optimize_idle(&mut self) -> Option<(String, Result<bool, String>)> {
+        let key = self
+            .shards
+            .iter()
+            .find(|(_, owned)| owned.needs_optimize)
+            .map(|(key, _)| key.clone())?;
+        let owned = self.shards.get_mut(&key).expect("selected shard");
+        owned.needs_optimize = false;
+        let outcome = owned
+            .shard
+            .optimize_with_budget(ResourceBudget::new(2, 2))
+            .and_then(|changed| owned.shard.flush().map(|()| changed))
+            .map_err(|e| e.to_string());
+        Some((key, outcome))
+    }
+
     pub fn new(root: PathBuf) -> Result<Self, ProbeError> {
         Ok(Self {
             root,
@@ -229,7 +309,35 @@ impl SourceOwner {
                     comparator: MultiVectorComparator::MaxSim,
                 });
             }
+            if let Some(overrides) = batch.engine.vectors.get(name) {
+                apply_vector_engine(&mut params, overrides)?;
+            }
             dense_config.insert(name.clone(), params);
+        }
+        for (name, overrides) in &batch.engine.vectors {
+            match batch.representations.get(name).map(|c| c.kind.as_str()) {
+                Some("dense" | "token_vectors") => {}
+                Some(_)
+                    if overrides.hnsw_config.is_none()
+                        && overrides.quantization_config.is_none()
+                        && overrides.datatype.is_none() =>
+                {
+                    let sparse = sparse_config.get_mut(name).expect("declared sparse slot");
+                    if let Some(memory) = &overrides.memory {
+                        sparse.memory = Some(engine_value!(json!(memory), "memory")?);
+                    }
+                }
+                Some(_) => {
+                    return Err(ProbeError::invalid(
+                        "sparse representations accept only memory placement",
+                    ));
+                }
+                None => {
+                    return Err(ProbeError::invalid(
+                        "engine config names an undeclared representation",
+                    ));
+                }
+            }
         }
         for event in &batch.events {
             crate::payload::validate_event(event, &batch.payload_contract)?;
@@ -247,6 +355,7 @@ impl SourceOwner {
         if self.shards.get(&key).is_some_and(|s| {
             s.representations != batch.representations
                 || s.payload_contract != batch.payload_contract
+                || s.engine != batch.engine
         }) {
             return Err(error("representation contract changed within a generation"));
         }
@@ -254,6 +363,7 @@ impl SourceOwner {
             if self.shards.len() >= 32 {
                 return Err(ProbeError::invalid("open shard limit reached"));
             }
+            crate::resources::admit_shard()?;
             let path = self.root.join(&key);
             // Never load an existing path as a clean generation after owner loss.
             // Bind exact ownership durably before any fallible shard creation.
@@ -263,6 +373,12 @@ impl SourceOwner {
                 vectors: dense_config,
                 sparse_vectors: sparse_config,
                 max_search_threads: Some(2),
+                payload_memory: batch
+                    .engine
+                    .payload_memory
+                    .as_ref()
+                    .map(|memory| engine_value!(json!(memory), "payload_memory"))
+                    .transpose()?,
                 ..Default::default()
             };
             self.shards.insert(
@@ -274,6 +390,8 @@ impl SourceOwner {
                     lexical_ready: false,
                     payload_contract: batch.payload_contract.clone(),
                     payload_ready: false,
+                    engine: batch.engine.clone(),
+                    needs_optimize: false,
                 },
             );
             // Register native ownership before fallible schema creation so a
@@ -372,6 +490,14 @@ impl SourceOwner {
             batch.task_id.as_deref(),
         );
         shard.flush().map_err(error)?;
+        // Only an explicit vector layout needs native index builds. Default
+        // indexes keep the previous behavior: no optimizer pass on the single
+        // request thread, which Edge cannot interrupt once started.
+        if !batch.engine.vectors.is_empty() {
+            if let Some(owned) = self.shards.get_mut(&key) {
+                owned.needs_optimize = true;
+            }
+        }
         #[cfg(feature = "p0-fault-injection")]
         fault(
             &self.root,
@@ -420,6 +546,7 @@ impl SourceOwner {
             rerank_query,
             fusion,
             predicates,
+            SourceSearchParams::default(),
         )
     }
 
@@ -440,6 +567,7 @@ impl SourceOwner {
         rerank_query: Option<RepresentationQuery>,
         fusion: Option<SourceFusion>,
         predicates: SourcePredicates,
+        search: SourceSearchParams,
     ) -> Result<Value, ProbeError> {
         if (recommendation_query.is_none()
             && discovery_query.is_none()
@@ -884,16 +1012,14 @@ impl SourceOwner {
                     let mut stage = Prefetch::new(top_k);
                     stage.query = Some(query);
                     stage.filter = filter.clone();
-                    stage.params = Some(SearchParams {
-                        exact: true,
-                        indexed_only: false,
-                        idf: branch_idf.then(|| {
+                    stage.params = Some(search_params(
+                        &search,
+                        branch_idf.then(|| {
                             IdfParams::Corpus(IdfCorpusParams {
                                 corpus: Filter::default(),
                             })
                         }),
-                        ..Default::default()
-                    });
+                    ));
                     stage
                 })
                 .collect();
@@ -907,19 +1033,17 @@ impl SourceOwner {
         } else {
             request.query = Some(scoring);
         }
-        request.params = Some(SearchParams {
-            exact: true,
-            indexed_only: false,
-            // Global posting counts include deleted offsets until optimize.
-            // Corpus statistics resolve live points, so source replacement,
-            // replay and rebuild do not change IDF through tombstone history.
-            idf: (fusion.is_none() && uses_idf).then(|| {
+        // Global posting counts include deleted offsets until optimize.
+        // Corpus statistics resolve live points, so source replacement,
+        // replay and rebuild do not change IDF through tombstone history.
+        request.params = Some(search_params(
+            &search,
+            (fusion.is_none() && uses_idf).then(|| {
                 IdfParams::Corpus(IdfCorpusParams {
                     corpus: Filter::default(),
                 })
             }),
-            ..Default::default()
-        });
+        ));
         if let Some(rerank) = rerank_query {
             let contract = owned
                 .representations
@@ -950,11 +1074,7 @@ impl SourceOwner {
                 using: Some(rerank.representation),
                 query: native_vector(&rerank.vector)?.into(),
             })));
-            request.params = Some(SearchParams {
-                exact: true,
-                indexed_only: false,
-                ..Default::default()
-            });
+            request.params = Some(search_params(&search, None));
         }
         if let Some(expression) = formula {
             let mut candidates = Prefetch::new(top_k);
@@ -1736,6 +1856,7 @@ mod tests {
             task_id: None,
             retire: false,
             representations: BTreeMap::new(),
+            engine: Default::default(),
             payload_contract: BTreeMap::new(),
             events,
         };
@@ -1814,6 +1935,7 @@ mod tests {
             task_id: None,
             retire: false,
             representations: BTreeMap::new(),
+            engine: Default::default(),
             payload_contract: contract,
             events: vec![SourceEvent {
                 event_id: 1,
@@ -1995,6 +2117,7 @@ mod tests {
             consumer_id: epoch.clone(),
             task_id: None,
             retire: false,
+            engine: Default::default(),
             payload_contract: BTreeMap::new(),
             representations: BTreeMap::from([("dense".into(), contract.clone())]),
             events: vec![SourceEvent {
@@ -2974,6 +3097,7 @@ mod tests {
             consumer_id: epoch.clone(),
             task_id: None,
             retire: false,
+            engine: Default::default(),
             payload_contract: if payload {
                 BTreeMap::from([
                     ("category".into(), PayloadKind::Keyword),
@@ -3451,6 +3575,7 @@ mod tests {
                 consumer_id: epoch.clone(),
                 task_id: None,
                 retire: false,
+                engine: Default::default(),
                 payload_contract: BTreeMap::new(),
                 representations,
                 events: vec![SourceEvent {
@@ -3678,6 +3803,7 @@ mod tests {
             consumer_id: epoch.clone(),
             task_id: None,
             retire: false,
+            engine: Default::default(),
             payload_contract: BTreeMap::new(),
             representations: BTreeMap::new(),
             events: vec![SourceEvent {

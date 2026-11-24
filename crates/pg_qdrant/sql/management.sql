@@ -31,7 +31,7 @@ BEGIN
  END IF;
  IF jsonb_array_length(settings #> '{text,fields}')<>1
     OR jsonb_typeof(settings #> '{text,fields,0}')<>'string'
-    OR settings-ARRAY['representations','payload']<>jsonb_build_object('text',jsonb_build_object('fields',settings #> '{text,fields}')) THEN
+    OR settings-ARRAY['representations','payload','engine','search']<>jsonb_build_object('text',jsonb_build_object('fields',settings #> '{text,fields}')) THEN
    RAISE EXCEPTION 'This implementation admits one text field and declared dense representations'
      USING ERRCODE='0A000';
  END IF;
@@ -51,7 +51,10 @@ BEGIN
    RAISE EXCEPTION 'Orphan model output triggers require explicit representation recovery'
      USING ERRCODE='55000';
  END IF;
- UPDATE qdrant_internal.index_catalog i SET settings=create_index.settings WHERE i.index_name=create_index.index_name;
+ PERFORM qdrant_internal.validate_search_settings(coalesce(settings->'search','{}'));
+ UPDATE qdrant_internal.index_catalog i SET settings=create_index.settings,
+   engine_config=qdrant_internal.validate_engine_config(create_index.index_name,coalesce(create_index.settings->'engine','{}'))
+ WHERE i.index_name=create_index.index_name;
  PERFORM qdrant_internal.p1_start_consumer();
  RETURN result;
 END $$;
@@ -103,6 +106,9 @@ BEGIN
  SELECT * INTO t FROM qdrant_internal.change_tickets WHERE ticket_id=p_ticket;
  IF NOT FOUND THEN RAISE EXCEPTION 'Unknown or uncommitted ticket' USING ERRCODE='22023'; END IF;
  PERFORM qdrant_internal.require_index(t.index_name);
+ IF t.expired_at IS NOT NULL THEN
+   RAISE EXCEPTION 'Ticket expired after retention' USING ERRCODE='22023';
+ END IF;
  IF t.source_xid=pg_current_xact_id_if_assigned() THEN
    RAISE EXCEPTION 'Cannot await own uncommitted transaction' USING ERRCODE='55000';
  END IF;
@@ -135,6 +141,8 @@ BEGIN
    'backfill_done',(SELECT backfill_done FROM qdrant_internal.index_catalog WHERE index_name=p_index_name),
    'storage_epoch',c.storage_epoch,'consumer_id',c.consumer_id,'engine_instance',c.engine_instance,'last_error',c.last_error,
    'owner_status',owner_status,'representations',qdrant_internal.representation_summary(p_index_name),
+   'engine_config',(SELECT engine_config FROM qdrant_internal.index_catalog WHERE index_name=p_index_name),
+   'search_settings',(SELECT coalesce(settings->'search','{}') FROM qdrant_internal.index_catalog WHERE index_name=p_index_name),
    'engine_index_ready',c.state='ready' AND result->>'capture_state'='capturing'
       AND (owner_status->>'engine_ready')::boolean AND c.engine_instance=owner_status->>'engine_instance',
    'pending_events',(SELECT count(*) FROM qdrant_internal.outbox e

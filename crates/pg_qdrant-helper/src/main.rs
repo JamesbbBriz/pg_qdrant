@@ -113,7 +113,19 @@ fn run() -> Result<(), ProbeError> {
     let mut previous_id = 0;
     let mut source_owner =
         source::SourceOwner::new(std::path::PathBuf::from(owner_path).with_extension("indexes"))?;
-    while let Ok(request) = receiver.recv() {
+    loop {
+        // Idle for a second: let Edge build HNSW/quantization and merge or
+        // vacuum segments for one written shard, then wait again.
+        let request = match receiver.recv_timeout(Duration::from_secs(1)) {
+            Ok(request) => request,
+            Err(mpsc::RecvTimeoutError::Timeout) => {
+                if let Some((key, Err(message))) = source_owner.optimize_idle() {
+                    eprintln!("pg_qdrant helper: idle optimization of {key} failed: {message}");
+                }
+                continue;
+            }
+            Err(mpsc::RecvTimeoutError::Disconnected) => break,
+        };
         if request.protocol_version != VERSION || request.request_id <= previous_id {
             return Err(ProbeError::invalid(
                 "helper request identity or protocol mismatch",
@@ -167,6 +179,7 @@ fn run() -> Result<(), ProbeError> {
                 rerank_query,
                 fusion,
                 predicates,
+                search_params,
             } => source_owner.search_multiple(
                 index_id,
                 &generation,
@@ -183,6 +196,7 @@ fn run() -> Result<(), ProbeError> {
                 rerank_query,
                 fusion,
                 predicates,
+                search_params,
             ),
             op => execute(op),
         };

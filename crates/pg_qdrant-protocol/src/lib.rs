@@ -19,10 +19,15 @@ pub const CONNECTION_LIMIT: usize = 16;
 pub const MAX_TIMEOUT_MS: i32 = 120_000;
 pub const CONSUMER_REQUEST_BYTES: usize = 512 * 1024;
 pub const SEARCH_REQUEST_BYTES: usize = 128 * 1024;
-pub const SOURCE_CONTRACT_VERSION: u32 = 22;
+pub const SOURCE_CONTRACT_VERSION: u32 = 23;
 /// Linux virtual address space, including mmap. This is not an RSS quota.
-pub const HELPER_ADDRESS_SPACE_BYTES: u64 = 8 * 1024 * 1024 * 1024;
-pub const HELPER_MIN_ADDRESS_SPACE_BYTES: u64 = 512 * 1024 * 1024;
+/// Edge maps every segment file, so this also bounds the total mapped index
+/// data of one database; an opened small shard reserves about 440 MiB.
+pub const HELPER_ADDRESS_SPACE_BYTES: u64 = 64 * 1024 * 1024 * 1024;
+/// Free address space required before the helper opens another shard.
+pub const HELPER_SHARD_ADDRESS_RESERVE_BYTES: u64 = 512 * 1024 * 1024;
+/// The smallest budget that can still open one shard after startup mappings.
+pub const HELPER_MIN_ADDRESS_SPACE_BYTES: u64 = 1024 * 1024 * 1024;
 
 #[derive(Clone, Copy, Debug, Deserialize, Serialize)]
 #[serde(rename_all = "snake_case")]
@@ -351,6 +356,71 @@ pub struct SourceBatch {
     pub events: Vec<SourceEvent>,
     pub representations: BTreeMap<String, RepresentationContract>,
     pub payload_contract: BTreeMap<String, PayloadKind>,
+    /// Per-generation engine layout: HNSW, quantization, datatype and memory
+    /// placement overrides. Fixed for a generation like the contracts above.
+    #[serde(default)]
+    pub engine: EngineConfig,
+}
+
+/// Engine overrides use the published Edge serde shapes for `hnsw_config`,
+/// `quantization_config`, `datatype` and `memory`; the helper validates them by
+/// deserializing into the Edge types.
+#[derive(Clone, Debug, Default, Deserialize, Serialize, PartialEq)]
+#[serde(deny_unknown_fields)]
+pub struct EngineConfig {
+    #[serde(default)]
+    pub vectors: BTreeMap<String, VectorEngineConfig>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub payload_memory: Option<String>,
+}
+
+#[derive(Clone, Debug, Default, Deserialize, Serialize, PartialEq)]
+#[serde(deny_unknown_fields)]
+pub struct VectorEngineConfig {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub hnsw_config: Option<serde_json::Value>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub quantization_config: Option<serde_json::Value>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub datatype: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub memory: Option<String>,
+}
+
+/// Query-time search parameters. Without them every stage is exact, which
+/// was the only behavior before configurable approximate search.
+#[derive(Clone, Debug, Deserialize, Serialize, PartialEq)]
+#[serde(deny_unknown_fields)]
+pub struct SourceSearchParams {
+    #[serde(default = "exact_default")]
+    pub exact: bool,
+    #[serde(default)]
+    pub hnsw_ef: Option<usize>,
+    #[serde(default)]
+    pub acorn: Option<bool>,
+    #[serde(default)]
+    pub quantization: Option<SourceQuantizationParams>,
+}
+
+fn exact_default() -> bool {
+    true
+}
+
+impl Default for SourceSearchParams {
+    fn default() -> Self {
+        Self { exact: true, hnsw_ef: None, acorn: None, quantization: None }
+    }
+}
+
+#[derive(Clone, Debug, Default, Deserialize, Serialize, PartialEq)]
+#[serde(deny_unknown_fields)]
+pub struct SourceQuantizationParams {
+    #[serde(default)]
+    pub ignore: bool,
+    #[serde(default)]
+    pub rescore: Option<bool>,
+    #[serde(default)]
+    pub oversampling: Option<f64>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Deserialize, Serialize)]
@@ -425,6 +495,8 @@ pub enum Operation {
         fusion: Option<SourceFusion>,
         #[serde(default)]
         predicates: SourcePredicates,
+        #[serde(default)]
+        search_params: SourceSearchParams,
     },
 }
 

@@ -17,7 +17,10 @@ ALTER TABLE qdrant_internal.generation_reservations
  ADD COLUMN retired_consumer uuid,
  ADD COLUMN retired_engine_instance text,
  ADD COLUMN retired_state text CHECK (retired_state IN ('queued','running','cleaned','failed')),
- ADD COLUMN cleanup_error text;
+ ADD COLUMN cleanup_error text,
+ -- configure_index: the building generation's engine layout. It becomes the
+ -- serving layout atomically with the switch; NULL keeps the current one.
+ ADD COLUMN engine_config jsonb;
 CREATE UNIQUE INDEX one_build_per_index ON qdrant_internal.generation_reservations(index_id)
  WHERE state IN ('building','catching_up','dirty');
 CREATE TABLE qdrant_internal.generation_receipts (
@@ -158,9 +161,10 @@ BEGIN
   ORDER BY e.event_id LIMIT 16) v;
  events:=qdrant_internal.pack_source_events(events);
  UPDATE qdrant_internal.generation_reservations SET state='dirty',updated_at=clock_timestamp() WHERE task_id=j.task_id;
- RETURN jsonb_build_object('source_contract_version',22,'task_id',j.task_id,'index_id',i.index_id,
+ RETURN jsonb_build_object('source_contract_version',23,'task_id',j.task_id,'index_id',i.index_id,
    'generation',j.generation,'storage_epoch',j.storage_epoch,'consumer_id',j.consumer_id,
    'payload_contract',qdrant_internal.payload_contract(i.index_name),
+   'engine',coalesce(j.engine_config,i.engine_config),
    'representations',coalesce((SELECT jsonb_object_agg(name,contract) FROM qdrant_internal.representation_catalog WHERE index_name=i.index_name),'{}'),
    'events',events);
 END $$;
@@ -193,7 +197,10 @@ BEGIN
  UPDATE qdrant_internal.generation_reservations SET retired_generation=i.generation,
    retired_epoch=c.storage_epoch,retired_consumer=c.consumer_id,retired_engine_instance=c.engine_instance,retired_state='queued'
  FROM qdrant_internal.consumer_state c WHERE task_id=j.task_id AND c.index_name=i.index_name;
- UPDATE qdrant_internal.index_catalog SET generation=j.generation,generation_no=j.generation_no WHERE index_id=i.index_id;
+ UPDATE qdrant_internal.index_catalog SET generation=j.generation,generation_no=j.generation_no,
+   engine_config=coalesce(j.engine_config,engine_config),
+   settings=CASE WHEN j.engine_config IS NULL THEN settings ELSE jsonb_set(settings,'{engine}',j.engine_config) END
+ WHERE index_id=i.index_id;
  UPDATE qdrant_internal.consumer_state SET generation=j.generation,storage_epoch=j.storage_epoch,consumer_id=j.consumer_id,
    engine_instance=j.engine_instance,state='ready',last_error=NULL,updated_at=clock_timestamp() WHERE index_name=i.index_name;
  UPDATE qdrant_internal.generation_reservations SET state='succeeded',updated_at=clock_timestamp() WHERE task_id=j.task_id;
@@ -254,7 +261,7 @@ BEGIN
    RETURN NULL;
  END IF;
  UPDATE qdrant_internal.generation_reservations SET retired_state='running' WHERE task_id=j.task_id;
- RETURN jsonb_build_object('source_contract_version',22,'task_id',j.task_id,'retire',true,'index_id',i.index_id,
+ RETURN jsonb_build_object('source_contract_version',23,'task_id',j.task_id,'retire',true,'index_id',i.index_id,
    'generation',j.retired_generation,'storage_epoch',j.retired_epoch,'consumer_id',j.retired_consumer,
    'payload_contract','{}'::jsonb,'representations','{}'::jsonb,'events','[]'::jsonb);
 END $$;

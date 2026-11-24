@@ -60,9 +60,19 @@ pgrx::extension_sql_file!(
     requires = ["p1_native_generations"]
 );
 pgrx::extension_sql_file!(
+    "../sql/configuration.sql",
+    name = "p3_index_configuration",
+    requires = ["p1_native_generations", "p1_management"]
+);
+pgrx::extension_sql_file!(
     "../sql/abandoned.sql",
     name = "p1_abandoned_generations",
     requires = ["p1_native_retirements"]
+);
+pgrx::extension_sql_file!(
+    "../sql/compaction.sql",
+    name = "p3_outbox_compaction",
+    requires = ["p1_abandoned_generations"]
 );
 pgrx::extension_sql_file!(
     "../sql/management.sql",

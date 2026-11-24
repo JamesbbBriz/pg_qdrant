@@ -1,5 +1,8 @@
 //! Process limits apply only after exec, never to a PostgreSQL backend.
-use pg_qdrant_protocol::{HELPER_ADDRESS_SPACE_BYTES, HELPER_MIN_ADDRESS_SPACE_BYTES, ProbeError};
+use pg_qdrant_protocol::{
+    HELPER_ADDRESS_SPACE_BYTES, HELPER_MIN_ADDRESS_SPACE_BYTES, HELPER_SHARD_ADDRESS_RESERVE_BYTES,
+    ProbeError,
+};
 use serde_json::{Value, json};
 use std::io;
 
@@ -36,7 +39,7 @@ pub fn install() -> Result<Value, ProbeError> {
     if bytes < HELPER_MIN_ADDRESS_SPACE_BYTES {
         return Err(ProbeError::new(
             "helper_resource_limit",
-            "Inherited address space below 512 MiB",
+            "Inherited address space below 1 GiB",
             "Use a supported helper address-space budget; startup remains refused.",
         ));
     }
@@ -57,6 +60,36 @@ pub fn install() -> Result<Value, ProbeError> {
        "rss_limit_enforced":false,"work_mem_is_edge_limit":false,
        "glibc_arena_max":arena_max,"allocator_policy_scope":"helper after exec; not PostgreSQL or an RSS quota"}),
     )
+}
+
+/// Current virtual size of this process from `/proc/self/status`.
+fn virtual_bytes() -> Result<u64, ProbeError> {
+    let status = std::fs::read_to_string("/proc/self/status").map_err(ProbeError::io)?;
+    status
+        .lines()
+        .find_map(|line| line.strip_prefix("VmSize:"))
+        .and_then(|rest| rest.trim().strip_suffix("kB"))
+        .and_then(|kib| kib.trim().parse::<u64>().ok())
+        .map(|kib| kib * 1024)
+        .ok_or_else(|| ProbeError::invalid("VmSize unavailable"))
+}
+
+/// Refuse to open another shard unless the address-space limit leaves room
+/// for its segment, WAL and payload mappings. Without this check the failure
+/// surfaces later as an ENOMEM from an arbitrary Edge mapping.
+pub fn admit_shard() -> Result<(), ProbeError> {
+    let limit = address_space()?.rlim_cur;
+    let used = virtual_bytes()?;
+    if used.saturating_add(HELPER_SHARD_ADDRESS_RESERVE_BYTES) > limit {
+        return Err(ProbeError::new(
+            "helper_resource_limit",
+            &format!(
+                "helper address space exhausted: {used} of {limit} bytes mapped; opening another index needs {HELPER_SHARD_ADDRESS_RESERVE_BYTES}"
+            ),
+            "Drop unused indexes or raise the helper address-space limit inherited from PostgreSQL.",
+        ));
+    }
+    Ok(())
 }
 
 #[cfg(feature = "p0-fault-injection")]

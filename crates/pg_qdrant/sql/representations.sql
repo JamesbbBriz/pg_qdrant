@@ -260,6 +260,7 @@ BEGIN
        RAISE EXCEPTION 'Stale or incompatible model output: %',slot.name USING ERRCODE='55000';
      END IF;
      PERFORM qdrant_internal.validate_representation(output->'vector',slot.contract);
+     PERFORM qdrant_internal.check_storage_range(i.index_name,slot.name,output->'vector');
    END IF;
  END LOOP;
  RETURN NEW;
@@ -278,6 +279,7 @@ BEGIN
        OR output->>'model_version' IS DISTINCT FROM slot.contract->>'model_version' THEN 'stale' ELSE 'ready' END;
    IF status='ready' THEN
      vector:=qdrant_internal.validate_representation(output->'vector',slot.contract);
+     PERFORM qdrant_internal.check_storage_range(p_name,slot.name,vector);
      fingerprint:=encode(sha256(convert_to(jsonb_build_object('model',slot.contract,'source',p_fingerprint,
                   'incarnation',p_inc,'vector',vector)::text,'UTF8')),'hex');
      vectors:=vectors||jsonb_build_object(slot.name,vector);

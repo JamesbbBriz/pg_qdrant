@@ -6,6 +6,9 @@ CREATE TABLE qdrant_internal.index_catalog (
     index_id bigint GENERATED ALWAYS AS IDENTITY UNIQUE,
     index_name text PRIMARY KEY,
     settings jsonb NOT NULL DEFAULT '{}',
+    -- Engine layout of the serving generation (HNSW, quantization, datatype,
+    -- memory placement). A reconfigured generation carries its own copy.
+    engine_config jsonb NOT NULL DEFAULT '{}',
     generation_no bigint NOT NULL DEFAULT 1,
     backfill_cursor text,
     backfill_done boolean NOT NULL DEFAULT false,
@@ -49,7 +52,10 @@ CREATE TABLE qdrant_internal.change_tickets (
     index_name text NOT NULL REFERENCES qdrant_internal.index_catalog(index_name) ON DELETE CASCADE,
     source_xid xid8 NOT NULL,
     generation uuid NOT NULL,
-    sealed_events integer NOT NULL DEFAULT 0 CHECK (sealed_events >= 0)
+    sealed_events integer NOT NULL DEFAULT 0 CHECK (sealed_events >= 0),
+    created_at timestamptz NOT NULL DEFAULT pg_catalog.clock_timestamp(),
+    -- Set by outbox compaction once the ticket passed retention.
+    expired_at timestamptz
 );
 
 CREATE TABLE qdrant_internal.outbox (

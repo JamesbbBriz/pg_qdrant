@@ -125,7 +125,7 @@ if want('core'):
     guard_limits = guard_before['helper_resource_limits']
     assert guard_limits['address_space_limit_enforced'] and not guard_limits['rss_limit_enforced']
     guard_bytes = guard_limits['address_space_soft_bytes']
-    assert 512*1024**2 <= guard_bytes <= 8*1024**3 and guard_limits['address_space_hard_bytes'] == guard_bytes
+    assert 1024**3 <= guard_bytes <= 64*1024**3 and guard_limits['address_space_hard_bytes'] == guard_bytes
     assert resource.prlimit(guard_pid,resource.RLIMIT_AS) == (guard_bytes,guard_bytes)
     supervisor_as = resource.prlimit(guard_before['worker_pid'],resource.RLIMIT_AS)[0]
     assert supervisor_as == resource.RLIM_INFINITY or supervisor_as > guard_bytes
@@ -389,6 +389,7 @@ FEATURE_MODULES = [
     ('mmr', base + (spawn,)), ('formula', base + (spawn,)), ('retrieve', base + (spawn,)),
     ('payload', base), ('filters', base + (spawn,)), ('fusion', (sql, ready, checks)),
     ('statistics', base + (spawn,)), ('matrix', base + (spawn,)), ('groups', base + (spawn,)),
+    ('configuration', base), ('compaction', base + (spawn, finish, wait_session)),
 ]
 unknown = ONLY - {name for name, _ in FEATURE_MODULES} - {
     'core', 'faults', 'fixtures', 'generations', 'restart', 'abandoned', 'retirements',
@@ -404,7 +405,15 @@ if 'models' in replays:
     # PostgreSQL cancellation must not release an executing fused native query's owner.
     ready('model_docs')
     hybrid_vector=json.dumps({'dense':{'model_id':'fixture-model','model_version':'r1','vector':[1,0]}})
-    pid=json.loads(sql('SELECT qdrant_internal.p0_ping()'))['engine_pid']
+    # Stop the helper only while it is idle; a background apply or generation
+    # build in flight would otherwise occupy the single engine slot.
+    end=time.monotonic()+30
+    while time.monotonic()<end:
+        idle=json.loads(sql('SELECT qdrant_internal.p0_ping()'))
+        if idle.get('active') is None and sql("SELECT count(*) FROM qdrant_internal.generation_reservations WHERE state IN ('building','catching_up','dirty')")=='0':
+            break
+        time.sleep(.02)
+    pid=idle['engine_pid']
     os.kill(pid,signal.SIGSTOP)
     try:
         waiting=spawn("SELECT * FROM qdrant.search('model_docs','whale','hybrid',10,'"+hybrid_vector+"')",'pgq_hybrid_cancel')
@@ -504,7 +513,7 @@ if not ONLY:
     # functions; installation rollback and reinstallation preserve source facts.
     worker=json.loads(sql('SELECT qdrant_internal.p0_ping()'))['worker_pid']
     observer=spawn('SELECT pg_sleep(2)','pgq_extension_drop_observer')
-    sql("SELECT qdrant.drop_index('long_token_docs'); SELECT qdrant.drop_index('suggestion_docs'); SELECT qdrant.drop_index('synonym_docs'); SELECT qdrant.drop_index('bounded_lexical'); SELECT qdrant.drop_index('payload_docs'); SELECT qdrant.drop_index('retrieve_docs'); SELECT qdrant.drop_index('recommendation_docs'); SELECT qdrant.drop_index('numeric_dense'); SELECT qdrant.drop_index('numeric_sparse'); SELECT qdrant.drop_index('discovery_docs'); SELECT qdrant.drop_index('page_docs'); SELECT qdrant.drop_index('lexical_docs'); SELECT qdrant.drop_index('token_docs'); SELECT qdrant.drop_index('sparse_docs'); SELECT qdrant.drop_index('model_docs'); SELECT qdrant.drop_index('docs')")
+    sql("SELECT qdrant.drop_index('conf_docs'); SELECT qdrant.drop_index('comp_docs'); SELECT qdrant.drop_index('long_token_docs'); SELECT qdrant.drop_index('suggestion_docs'); SELECT qdrant.drop_index('synonym_docs'); SELECT qdrant.drop_index('bounded_lexical'); SELECT qdrant.drop_index('payload_docs'); SELECT qdrant.drop_index('retrieve_docs'); SELECT qdrant.drop_index('recommendation_docs'); SELECT qdrant.drop_index('numeric_dense'); SELECT qdrant.drop_index('numeric_sparse'); SELECT qdrant.drop_index('discovery_docs'); SELECT qdrant.drop_index('page_docs'); SELECT qdrant.drop_index('lexical_docs'); SELECT qdrant.drop_index('token_docs'); SELECT qdrant.drop_index('sparse_docs'); SELECT qdrant.drop_index('model_docs'); SELECT qdrant.drop_index('docs')")
     assert sql('SELECT count(*) FROM qdrant_internal.index_catalog')=='0'
     assert sql("SELECT count(*) FROM pg_trigger WHERE tgrelid='long_token_docs'::regclass AND NOT tgisinternal")=='0'
     sql('DROP EXTENSION pg_qdrant')

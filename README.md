@@ -79,6 +79,9 @@ See [bounded source-word suggestions](docs/source-suggestions.md) for literal
 prefix completion over the current durable filtered source snapshot.
 See [bounded search pages](docs/search-pages.md) for immutable candidate pages
 with current source/version and permission rechecks.
+See [index configuration](docs/index-configuration.md) for `configure_index`,
+engine layout (HNSW, quantization, storage precision), idle optimization and
+outbox retention.
 See [capability discovery](docs/capability-discovery.md) for current index and
 model-slot readiness, separate from adapter implementation and release support.
 

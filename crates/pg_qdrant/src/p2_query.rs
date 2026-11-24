@@ -412,6 +412,7 @@ BEGIN
       'fusion',plan->'fusion',
       'predicates',(plan->'matching')||CASE WHEN plan->'payload_filter'<>'null'::jsonb
         THEN jsonb_build_object('payload_filter',plan->'payload_filter') ELSE '{}'::jsonb END,
+      'search_params',coalesce(i.settings->'search','{}'::jsonb),
       'top_k',(plan->>'candidate_limit')::integer),(plan->>'timeout_ms')::integer);
     IF jsonb_typeof(hits) IS DISTINCT FROM 'array' OR EXISTS(
         SELECT 1 FROM jsonb_array_elements(hits) h WHERE jsonb_typeof(h->'score') IS DISTINCT FROM 'number') THEN
