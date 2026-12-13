@@ -390,6 +390,7 @@ FEATURE_MODULES = [
     ('payload', base), ('filters', base + (spawn,)), ('fusion', (sql, ready, checks)),
     ('statistics', base + (spawn,)), ('matrix', base + (spawn,)), ('groups', base + (spawn,)),
     ('configuration', base), ('compaction', base + (spawn, finish, wait_session)),
+    ('adversarial', base + (spawn, finish, wait_session)),
     ('outbox', base),
 ]
 unknown = ONLY - {name for name, _ in FEATURE_MODULES} - {
@@ -514,7 +515,7 @@ if not ONLY:
     # functions; installation rollback and reinstallation preserve source facts.
     worker=json.loads(sql('SELECT qdrant_internal.p0_ping()'))['worker_pid']
     observer=spawn('SELECT pg_sleep(2)','pgq_extension_drop_observer')
-    sql("SELECT qdrant.drop_index('out_docs'); SELECT qdrant.drop_index('out_other'); SELECT qdrant.drop_index('conf_docs'); SELECT qdrant.drop_index('comp_docs'); SELECT qdrant.drop_index('long_token_docs'); SELECT qdrant.drop_index('suggestion_docs'); SELECT qdrant.drop_index('synonym_docs'); SELECT qdrant.drop_index('bounded_lexical'); SELECT qdrant.drop_index('payload_docs'); SELECT qdrant.drop_index('retrieve_docs'); SELECT qdrant.drop_index('recommendation_docs'); SELECT qdrant.drop_index('numeric_dense'); SELECT qdrant.drop_index('numeric_sparse'); SELECT qdrant.drop_index('discovery_docs'); SELECT qdrant.drop_index('page_docs'); SELECT qdrant.drop_index('lexical_docs'); SELECT qdrant.drop_index('token_docs'); SELECT qdrant.drop_index('sparse_docs'); SELECT qdrant.drop_index('model_docs'); SELECT qdrant.drop_index('docs')")
+    sql("SELECT qdrant.drop_index('out_docs'); SELECT qdrant.drop_index('out_other'); SELECT qdrant.drop_index('adv_docs'); SELECT qdrant.drop_index('conf_docs');SELECT qdrant.drop_index('comp_docs'); SELECT qdrant.drop_index('long_token_docs'); SELECT qdrant.drop_index('suggestion_docs'); SELECT qdrant.drop_index('synonym_docs'); SELECT qdrant.drop_index('bounded_lexical'); SELECT qdrant.drop_index('payload_docs'); SELECT qdrant.drop_index('retrieve_docs'); SELECT qdrant.drop_index('recommendation_docs'); SELECT qdrant.drop_index('numeric_dense'); SELECT qdrant.drop_index('numeric_sparse'); SELECT qdrant.drop_index('discovery_docs'); SELECT qdrant.drop_index('page_docs'); SELECT qdrant.drop_index('lexical_docs'); SELECT qdrant.drop_index('token_docs'); SELECT qdrant.drop_index('sparse_docs'); SELECT qdrant.drop_index('model_docs'); SELECT qdrant.drop_index('docs')")
     assert sql('SELECT count(*) FROM qdrant_internal.index_catalog')=='0'
     assert sql("SELECT count(*) FROM pg_trigger WHERE tgrelid='long_token_docs'::regclass AND NOT tgisinternal")=='0'
     sql('DROP EXTENSION pg_qdrant')

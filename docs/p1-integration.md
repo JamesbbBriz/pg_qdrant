@@ -123,6 +123,39 @@ discard the genuine receipt of the in-flight batch. `ack_batch` trusts its
 caller for event membership and has no PUBLIC execute grant. A forged receipt for unflushed events is therefore outside the
 tested boundary.
 
+The adversarial installed suite (`verify_adversarial.py`, group `adversarial`)
+adds the following cases on fresh tables:
+
+- User trigger failures roll back capture, tickets and source rows. Covered
+  triggers are BEFORE ROW, AFTER ROW firing after `qdrant_p1_rows`, AFTER
+  STATEMENT with a transition table, a failing COPY row and a DEFERRABLE
+  INITIALLY DEFERRED constraint trigger that fails at COMMIT. The trigger
+  reports that capture had already written its event before the failure. A
+  ticket printed before the failed COMMIT is unknown afterwards. A trapped
+  subtransaction error keeps only the surviving write. The index stays ready
+  and the next valid write is delivered.
+- Superuser-forged duplicate receipts do not change consumer or ACK rows,
+  whether the consumer is ready or has another batch in flight.
+  Previous-storage-epoch receipts, captured before a helper SIGKILL, and
+  wrong-generation receipts cannot acknowledge an in-flight event.
+- ALTER TABLE ADD COLUMN, ALTER COLUMN TYPE, TRUNCATE and DROP TABLE are queued
+  behind a row lock that pauses an online backfill after its first 32-row
+  batch. Unrelated delivery stays durable while the DDL waits. ALTER degrades
+  capture, search fails with 55000, the backfill stops and later writes are
+  not captured. Re-registration rebuilds after ADD COLUMN and is rejected
+  (0A000) after the type change. TRUNCATE tombstones the 32 backfilled keys.
+  The cursor then completes without reviving truncated rows or overwriting the
+  reinserted identities. DROP reports `source_exists=false`.
+- With the helper stopped, one key goes through insert, update, delete,
+  reinsert and update. The transaction that commits last holds the lowest
+  event ID. After resume, Edge holds exactly the current incarnation's point.
+  Its payload incarnation, fingerprint and revision match `source_state`.
+  Obsolete point IDs and old text are absent from native candidates.
+
+The suite does not cover power loss, concurrent DDL without a paused backfill,
+or model-output races. It also does not cover receipts arriving from a real
+second helper process.
+
 Run `crates/pg_qdrant/tests/run-p1.sh` against the installed helper build.
 `experiments/p1-ledger/run.sh` preserves the original independent transaction
 regressions. The full local act pipeline also runs the installed source-to-search and crash
