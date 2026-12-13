@@ -1,0 +1,172 @@
+# P0 build/test environment. This is not a production database image.
+ARG PG_QDRANT_BUILD_TOOLS=build-tools
+FROM ubuntu:24.04@sha256:534baea6a22c03a63003dbc8dbe78fe34bc0d7e595d9a9dc9834884ff530eb55 AS build-tools
+
+ARG DEBIAN_FRONTEND=noninteractive
+ARG RUSTUP_SHA256=dda7234360b7f578ca8b0ddcb80145646fa61a67c1720a5abc7051b35c9fcb71
+
+# The minimal base has no CA bundle. Bootstrap only public roots from a package
+# whose checksum is anchored in the reviewed signed Ubuntu snapshot metadata.
+# BuildKit downloads this over verified TLS; no APT/TLS checks are disabled.
+ADD --checksum=sha256:6bac2a01979e210d9eac1d4d56747ec709ea60654744d66705dc3c36e7629e50 \
+    https://snapshot.ubuntu.com/ubuntu/20261008T061600Z/pool/main/c/ca-certificates/ca-certificates_20260601~24.04.1_all.deb \
+    /tmp/pgq-bootstrap-ca.deb
+COPY packaging/native/ /opt/pg_qdrant_native/
+COPY scripts/verify_native.py /opt/pg_qdrant_native/verify_native.py
+RUN test "$(dpkg --print-architecture)" = amd64 \
+    && mkdir -p /tmp/pgq-bootstrap-roots /etc/ssl/certs \
+    && dpkg-deb --extract /tmp/pgq-bootstrap-ca.deb /tmp/pgq-bootstrap-roots \
+    && cat /tmp/pgq-bootstrap-roots/usr/share/ca-certificates/mozilla/*.crt \
+       >/etc/ssl/certs/ca-certificates.crt \
+    && rm -rf /tmp/pgq-bootstrap-ca.deb /tmp/pgq-bootstrap-roots \
+    && rm -f /etc/apt/sources.list \
+    && rm -f /etc/apt/sources.list.d/*.list /etc/apt/sources.list.d/*.sources \
+    && cp /opt/pg_qdrant_native/ubuntu.sources /etc/apt/sources.list.d/ubuntu.sources \
+    && cp /opt/pg_qdrant_native/99-pg-qdrant-freeze /etc/apt/apt.conf.d/99-pg-qdrant-freeze \
+    && apt-get update && apt-get install -y --no-install-recommends \
+    ca-certificates curl gnupg build-essential pkg-config cmake python3 \
+    libssl-dev libreadline-dev zlib1g-dev libxml2-dev libxslt1-dev libicu-dev \
+    flex bison locales util-linux \
+    && rm -rf /var/lib/apt/lists/*
+RUN cp /opt/pg_qdrant_native/postgresql.asc /usr/share/keyrings/postgresql.asc \
+    && cp /opt/pg_qdrant_native/pgdg.sources /etc/apt/sources.list.d/pgdg.sources \
+    && cp /opt/pg_qdrant_native/pgdg.pref /etc/apt/preferences.d/pg-qdrant-pgdg.pref \
+    && apt-get update \
+    && xargs -r -a /opt/pg_qdrant_native/pgdg-packages.txt \
+       apt-get install -y --no-install-recommends --download-only \
+    && python3 /opt/pg_qdrant_native/verify_native.py archives \
+       --manifest /opt/pg_qdrant_native/pgdg-packages.json --cache /var/cache/apt/archives \
+       >/opt/pg_qdrant_native/verified-pgdg-archives.json \
+    && xargs -r -a /opt/pg_qdrant_native/pgdg-packages.txt \
+       apt-get install -y --no-install-recommends --no-download \
+    && rm -rf /var/lib/apt/lists/*
+
+ENV CARGO_HOME=/opt/cargo RUSTUP_HOME=/opt/rustup
+ENV PATH=/opt/cargo/bin:/usr/lib/postgresql/17/bin:${PATH}
+ENV PGRX_PG_CONFIG_PATH=/usr/lib/postgresql/17/bin/pg_config
+ENV CARGO_HTTP_MULTIPLEXING=false
+
+RUN curl --fail --silent --show-error \
+    https://static.rust-lang.org/rustup/archive/1.29.1/x86_64-unknown-linux-gnu/rustup-init \
+    -o /tmp/rustup-init \
+    && echo "${RUSTUP_SHA256}  /tmp/rustup-init" | sha256sum --check \
+    && chmod 755 /tmp/rustup-init \
+    && /tmp/rustup-init -y --profile minimal --default-toolchain 1.99.0 --no-modify-path \
+    && rustup component add rustfmt clippy \
+    && rm /tmp/rustup-init
+RUN cargo install cargo-pgrx --version 0.19.3 --locked
+
+FROM ${PG_QDRANT_BUILD_TOOLS} AS verification
+WORKDIR /src
+COPY Cargo.toml Cargo.lock rust-toolchain.toml ./
+# SQL verification scripts are read at run time. Keeping them out of the
+# compile layer lets a test-only edit reuse the native build.
+COPY --exclude=crates/pg_qdrant/tests crates/ crates/
+COPY scripts/export_native_artifacts.py /opt/pgq-export-native.py
+# Cargo fingerprints distinguish profiles, features, rustflags and crate inputs.
+ARG P0_FAULTS=0
+ARG P0_HELPER=0
+# release (shipped, CI default) or debug (cargo dev profile).
+ARG PGQ_PROFILE=release
+# Only the out-of-process helper, which runs Edge and Tantivy, targets
+# x86-64-v3. The extension loaded into PostgreSQL stays generic x86-64 and
+# checks CPUID before it spawns the helper. Its separate target directory keeps
+# both rustflag sets cached.
+ARG PGQ_HELPER_CPU=x86-64-v3
+ARG PGQ_RUN_TESTS=1
+ARG PGQ_BUILD_JOBS=8
+ARG PGQ_TARGET_CACHE=pgq-rust-1.99-pg17-pgrx0.19.3-v2
+ENV RUSTFLAGS=-Cpanic=unwind CARGO_INCREMENTAL=0 CARGO_BUILD_JOBS=${PGQ_BUILD_JOBS} \
+    PGQ_PROFILE_DIR=${PGQ_PROFILE}
+RUN --mount=type=cache,id=${PGQ_TARGET_CACHE},target=/src/target,sharing=locked \
+    --mount=type=cache,id=pgq-registry-1.99-v1,target=/opt/cargo/registry,sharing=locked \
+    case "${PGQ_PROFILE}" in \
+      release) pgq_cargo_profile=release; pgq_pgrx_profile=--release ;; \
+      debug) pgq_cargo_profile=dev; pgq_pgrx_profile= ;; \
+      *) echo "PGQ_PROFILE must be release or debug" >&2; exit 2 ;; \
+    esac \
+    && if [ "${PGQ_RUN_TESTS}" = 1 ]; then \
+         cargo fmt --all -- --check \
+         && cargo test --locked -p pg-qdrant-protocol \
+         && cargo run --locked -p pg-qdrant-edge-probe -- --cpu-check >/tmp/cpu-admission.json \
+         && cargo test --locked -p pg-qdrant-edge-probe -- --test-threads=1 \
+         && cargo test --locked -p pg-qdrant-helper --test supervisor_child \
+         && cargo test --locked -p pg-qdrant-helper --bin pg_qdrant_p0_helper \
+         && cargo run --locked -p pg-qdrant-edge-probe >/tmp/edge-probe.json; \
+       fi \
+    && cargo build --locked --profile "${pgq_cargo_profile}" -p pg-qdrant-edge-probe \
+    && pgq_features=pg17 \
+    && if [ "${P0_FAULTS}" = 1 ]; then \
+         pgq_features="${pgq_features} p0-fault-injection"; \
+         if [ "${PGQ_RUN_TESTS}" = 1 ]; then \
+           cargo test --locked -p pg-qdrant-edge-probe \
+             --features p0-fault-injection --lib oom_probe::tests; \
+         fi; \
+       fi \
+    && if [ "${P0_HELPER}" = 1 ]; then \
+         pgq_features="${pgq_features} p0-managed-helper" \
+         && pgq_helper_features= \
+         && if [ "${P0_FAULTS}" = 1 ]; then pgq_helper_features="--features=p0-fault-injection"; fi \
+         && RUSTFLAGS="-Cpanic=unwind -Ctarget-cpu=${PGQ_HELPER_CPU}" \
+            cargo build --locked --profile "${pgq_cargo_profile}" --target-dir target/helper \
+              -p pg-qdrant-helper ${pgq_helper_features} \
+         && install -m 755 "target/helper/${PGQ_PROFILE}/pg_qdrant_p0_helper" \
+           "$("${PGRX_PG_CONFIG_PATH}" --bindir)/pg_qdrant_p0_helper"; \
+       fi \
+    && cargo pgrx install --manifest-path crates/pg_qdrant/Cargo.toml ${pgq_pgrx_profile} \
+         --no-default-features --features "${pgq_features}" \
+         --pg-config "${PGRX_PG_CONFIG_PATH}" --cargo=--locked \
+    && pgq_export_helper= \
+    && if [ "${P0_HELPER}" = 1 ]; then pgq_export_helper=--helper; fi \
+    && python3 /opt/pgq-export-native.py --target target --profile "${PGQ_PROFILE}" \
+         --destination /opt/pgq-verified-target ${pgq_export_helper}
+# Immutable image artifacts keep existing CPU and fault probes independent of
+# the mutable compiler cache, which is never mounted into a database process.
+RUN ln -s /opt/pgq-verified-target /src/target
+COPY . .
+RUN --mount=type=cache,id=pgq-registry-1.99-v1,target=/opt/cargo/registry,sharing=locked \
+    python3 scripts/dependency_report.py --comparison-output docs/dependency-profiles.json --check \
+    && cp -a /opt/cargo/registry /opt/pgq-verified-registry
+# Retain verified sources for offline notice collection without downloading the
+# same locked dependency graph again after a documentation-only change.
+RUN rm -rf /opt/cargo/registry && ln -s /opt/pgq-verified-registry /opt/cargo/registry
+ENV PG_QDRANT_MANAGED_HELPER=${P0_HELPER}
+RUN mkdir -p /src/artifacts \
+    && "target/${PGQ_PROFILE_DIR}/pg-qdrant-edge-probe" --cpu-check >/src/artifacts/cpu-admission.json \
+    && pgq_cpu_roots="--build-root target/${PGQ_PROFILE_DIR}/build" \
+    && if [ "${P0_HELPER}" = 1 ]; then \
+         pgq_cpu_roots="${pgq_cpu_roots} --build-root target/helper/${PGQ_PROFILE_DIR}/build"; \
+       fi \
+    && python3 scripts/check_native_cpu.py ${pgq_cpu_roots} >/src/artifacts/native-cpu-objects.json \
+    && dpkg-query -W -f='${binary:Package}\t${Version}\n' >/src/artifacts/native-packages.tsv \
+    && python3 /opt/pg_qdrant_native/verify_native.py installed \
+       --expected /opt/pg_qdrant_native/expected-installed.tsv \
+       --observed /src/artifacts/native-packages.tsv \
+       >/src/artifacts/native-inventory-verification.json \
+    && cp /opt/pg_qdrant_native/verified-pgdg-archives.json /src/artifacts/ \
+    && set -- --expected-packages /opt/pg_qdrant_native/expected-installed.tsv \
+       --pg-config "${PGRX_PG_CONFIG_PATH}" \
+       --extension "$("${PGRX_PG_CONFIG_PATH}" --pkglibdir)/pg_qdrant.so" \
+       --out /src/artifacts/native-build-report.json \
+    && pgq_profile=direct \
+    && if [ "${P0_HELPER}" = 1 ]; then \
+         pgq_profile=helper; \
+         set -- "$@" --helper "$("${PGRX_PG_CONFIG_PATH}" --bindir)/pg_qdrant_p0_helper"; \
+       fi \
+    && if [ "${P0_FAULTS}" = 1 ]; then pgq_profile="${pgq_profile}-fault"; fi \
+    && for pgq_trace in target/${PGQ_PROFILE_DIR}/build/pgrx-pg-sys-*/stderr \
+         target/${PGQ_PROFILE_DIR}/build/pgrx-pg-sys/*/run/stderr; do \
+         if [ -f "${pgq_trace}" ]; then set -- "$@" --pgrx-build-stderr "${pgq_trace}"; fi; \
+       done \
+    && for pgq_binding in target/${PGQ_PROFILE_DIR}/build/pgrx-pg-sys-*/out/pg17.rs \
+         target/${PGQ_PROFILE_DIR}/build/pgrx-pg-sys/*/out/pg17.rs; do \
+         if [ -f "${pgq_binding}" ]; then set -- "$@" --bindings-artifact "${pgq_binding}"; fi; \
+       done \
+    && python3 scripts/native_build_report.py "$@" --profile "${pgq_profile}" \
+    && useradd --create-home --uid 10001 builder \
+    && chown builder:builder /src/artifacts
+USER builder
+ENV PG_QDRANT_ARTIFACT_DIR=/src/artifacts
+ARG PG_QDRANT_SOURCE_SHA=unrecorded
+ENV PG_QDRANT_SOURCE_SHA=${PG_QDRANT_SOURCE_SHA}
+CMD ["bash", "crates/pg_qdrant/tests/run-p0.sh"]

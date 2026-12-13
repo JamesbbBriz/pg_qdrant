@@ -1,0 +1,14 @@
+.git
+.planning
+.local-notes
+task_plan.md
+findings.md
+progress.md
+target
+**/target
+artifacts
+ci-input.json
+*.log
+.DS_Store
+**/__pycache__
+*.pyc

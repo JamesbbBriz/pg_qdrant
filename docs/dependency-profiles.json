@@ -1,0 +1,459 @@
+{
+  "schema_version": 1,
+  "evidence_kind": "cargo_locked_profile_resolution_comparison",
+  "target": "x86_64-unknown-linux-gnu",
+  "baseline_profile": "direct-normal",
+  "cargo_lock_sha256": "53739d2e793fedb4b1b28b7d73842329c3e4f4ad4169a3d82418399c15df918a",
+  "manifest_inputs": [
+    {
+      "path": "Cargo.toml",
+      "sha256": "0794449cd8495dd99aaa3d6ca85074af5ff23853712e1745a1a8c46285141fe4"
+    },
+    {
+      "path": "crates/edge-probe/Cargo.toml",
+      "sha256": "77bfb8dc0be8561c139e5cfcfba975ebf60344f92ea583b529aa7574fc44c9d8"
+    },
+    {
+      "path": "crates/pg_qdrant/Cargo.toml",
+      "sha256": "1eff4b263088d20e8dd4224c00dca6364eb45b73c9e86dc0395f4e28b5b268ff"
+    },
+    {
+      "path": "crates/pg_qdrant-helper/Cargo.toml",
+      "sha256": "36827e195e830979d1e6e69041fbf784ef2b86e448cca6a417c82fba57af5096"
+    },
+    {
+      "path": "crates/pg_qdrant-protocol/Cargo.toml",
+      "sha256": "330d0a8e798579f34cd4b2074db9b18de1032dc2c50002bbc6418f151a9ad317"
+    },
+    {
+      "path": "rust-toolchain.toml",
+      "sha256": "2ad6f15416572b4836585087f1d4abc53b8fa2dbd616f8dacfaa587ed6714228"
+    }
+  ],
+  "profiles": [
+    {
+      "profile": "direct-normal",
+      "metadata_feature_arguments": [
+        "pg_qdrant/pg17"
+      ],
+      "requested_features": [
+        "pg_qdrant/pg17",
+        "pgrx/cshim"
+      ],
+      "full_inventory_sha256": "90272d3e0e9a6fda0f67a9e316dcff135ce8db56b9c3918a5543356bfe5d99c3",
+      "package_count": 395,
+      "registry_coordinates_checksums_match_direct_normal": true,
+      "workspace_packages": [
+        {
+          "package": "pg-qdrant-edge-probe@0.0.1",
+          "source": "workspace",
+          "checksum": null,
+          "license_expression": "AGPL-3.0-only",
+          "license_file_sha256": null,
+          "features": [
+            "default"
+          ],
+          "dependencies": [
+            "qdrant-edge@0.9.0",
+            "serde_json@1.0.151",
+            "tempfile@3.27.0"
+          ]
+        },
+        {
+          "package": "pg-qdrant-helper@0.0.1",
+          "source": "workspace",
+          "checksum": null,
+          "license_expression": "AGPL-3.0-only",
+          "license_file_sha256": null,
+          "features": [],
+          "dependencies": [
+            "levenshtein_automata@0.2.1",
+            "libc@0.2.189",
+            "pg-qdrant-edge-probe@0.0.1",
+            "pg-qdrant-protocol@0.0.1",
+            "qdrant-edge@0.9.0",
+            "serde_json@1.0.151",
+            "sha2@0.11.0",
+            "tantivy-fst@0.5.0",
+            "tantivy@0.26.2"
+          ]
+        },
+        {
+          "package": "pg-qdrant-protocol@0.0.1",
+          "source": "workspace",
+          "checksum": null,
+          "license_expression": "AGPL-3.0-only",
+          "license_file_sha256": null,
+          "features": [],
+          "dependencies": [
+            "serde@1.0.229",
+            "serde_json@1.0.151"
+          ]
+        },
+        {
+          "package": "pg_qdrant@0.0.1",
+          "source": "workspace",
+          "checksum": null,
+          "license_expression": "AGPL-3.0-only",
+          "license_file_sha256": null,
+          "features": [
+            "pg17"
+          ],
+          "dependencies": [
+            "libc@0.2.189",
+            "pg-qdrant-edge-probe@0.0.1",
+            "pg-qdrant-protocol@0.0.1",
+            "pgrx@0.19.3",
+            "serde@1.0.229",
+            "serde_json@1.0.151"
+          ]
+        }
+      ],
+      "changes_from_direct_normal": {
+        "packages_added": [],
+        "packages_removed": [],
+        "package_feature_dependency_changes": []
+      }
+    },
+    {
+      "profile": "direct-private",
+      "metadata_feature_arguments": [
+        "pg_qdrant/pg17",
+        "pg_qdrant/p0-fault-injection"
+      ],
+      "requested_features": [
+        "pg_qdrant/pg17",
+        "pg_qdrant/p0-fault-injection",
+        "pgrx/cshim"
+      ],
+      "full_inventory_sha256": "f22dac3ba5a7ac4a0c27b275c03260d11a21a87363368b0edcd239ec89d522b8",
+      "package_count": 395,
+      "registry_coordinates_checksums_match_direct_normal": true,
+      "workspace_packages": [
+        {
+          "package": "pg-qdrant-edge-probe@0.0.1",
+          "source": "workspace",
+          "checksum": null,
+          "license_expression": "AGPL-3.0-only",
+          "license_file_sha256": null,
+          "features": [
+            "default",
+            "p0-fault-injection"
+          ],
+          "dependencies": [
+            "libc@0.2.189",
+            "qdrant-edge@0.9.0",
+            "serde_json@1.0.151",
+            "tempfile@3.27.0"
+          ]
+        },
+        {
+          "package": "pg-qdrant-helper@0.0.1",
+          "source": "workspace",
+          "checksum": null,
+          "license_expression": "AGPL-3.0-only",
+          "license_file_sha256": null,
+          "features": [],
+          "dependencies": [
+            "levenshtein_automata@0.2.1",
+            "libc@0.2.189",
+            "pg-qdrant-edge-probe@0.0.1",
+            "pg-qdrant-protocol@0.0.1",
+            "qdrant-edge@0.9.0",
+            "serde_json@1.0.151",
+            "sha2@0.11.0",
+            "tantivy-fst@0.5.0",
+            "tantivy@0.26.2"
+          ]
+        },
+        {
+          "package": "pg-qdrant-protocol@0.0.1",
+          "source": "workspace",
+          "checksum": null,
+          "license_expression": "AGPL-3.0-only",
+          "license_file_sha256": null,
+          "features": [],
+          "dependencies": [
+            "serde@1.0.229",
+            "serde_json@1.0.151"
+          ]
+        },
+        {
+          "package": "pg_qdrant@0.0.1",
+          "source": "workspace",
+          "checksum": null,
+          "license_expression": "AGPL-3.0-only",
+          "license_file_sha256": null,
+          "features": [
+            "p0-fault-injection",
+            "pg17"
+          ],
+          "dependencies": [
+            "libc@0.2.189",
+            "pg-qdrant-edge-probe@0.0.1",
+            "pg-qdrant-protocol@0.0.1",
+            "pgrx@0.19.3",
+            "serde@1.0.229",
+            "serde_json@1.0.151"
+          ]
+        }
+      ],
+      "changes_from_direct_normal": {
+        "packages_added": [],
+        "packages_removed": [],
+        "package_feature_dependency_changes": [
+          {
+            "package": "pg-qdrant-edge-probe@0.0.1",
+            "features_added": [
+              "p0-fault-injection"
+            ],
+            "features_removed": [],
+            "dependencies_added": [
+              "libc@0.2.189"
+            ],
+            "dependencies_removed": []
+          },
+          {
+            "package": "pg_qdrant@0.0.1",
+            "features_added": [
+              "p0-fault-injection"
+            ],
+            "features_removed": [],
+            "dependencies_added": [],
+            "dependencies_removed": []
+          }
+        ]
+      }
+    },
+    {
+      "profile": "helper-normal",
+      "metadata_feature_arguments": [
+        "pg_qdrant/pg17",
+        "pg_qdrant/p0-managed-helper"
+      ],
+      "requested_features": [
+        "pg_qdrant/pg17",
+        "pg_qdrant/p0-managed-helper",
+        "pgrx/cshim"
+      ],
+      "full_inventory_sha256": "910eb9b0e395aaeb23f672b62230c4e800cbe4f94ff7ab8f0d10ecd15425f9bf",
+      "package_count": 395,
+      "registry_coordinates_checksums_match_direct_normal": true,
+      "workspace_packages": [
+        {
+          "package": "pg-qdrant-edge-probe@0.0.1",
+          "source": "workspace",
+          "checksum": null,
+          "license_expression": "AGPL-3.0-only",
+          "license_file_sha256": null,
+          "features": [
+            "default"
+          ],
+          "dependencies": [
+            "qdrant-edge@0.9.0",
+            "serde_json@1.0.151",
+            "tempfile@3.27.0"
+          ]
+        },
+        {
+          "package": "pg-qdrant-helper@0.0.1",
+          "source": "workspace",
+          "checksum": null,
+          "license_expression": "AGPL-3.0-only",
+          "license_file_sha256": null,
+          "features": [],
+          "dependencies": [
+            "levenshtein_automata@0.2.1",
+            "libc@0.2.189",
+            "pg-qdrant-edge-probe@0.0.1",
+            "pg-qdrant-protocol@0.0.1",
+            "qdrant-edge@0.9.0",
+            "serde_json@1.0.151",
+            "sha2@0.11.0",
+            "tantivy-fst@0.5.0",
+            "tantivy@0.26.2"
+          ]
+        },
+        {
+          "package": "pg-qdrant-protocol@0.0.1",
+          "source": "workspace",
+          "checksum": null,
+          "license_expression": "AGPL-3.0-only",
+          "license_file_sha256": null,
+          "features": [],
+          "dependencies": [
+            "serde@1.0.229",
+            "serde_json@1.0.151"
+          ]
+        },
+        {
+          "package": "pg_qdrant@0.0.1",
+          "source": "workspace",
+          "checksum": null,
+          "license_expression": "AGPL-3.0-only",
+          "license_file_sha256": null,
+          "features": [
+            "p0-managed-helper",
+            "pg17"
+          ],
+          "dependencies": [
+            "libc@0.2.189",
+            "pg-qdrant-edge-probe@0.0.1",
+            "pg-qdrant-protocol@0.0.1",
+            "pgrx@0.19.3",
+            "serde@1.0.229",
+            "serde_json@1.0.151"
+          ]
+        }
+      ],
+      "changes_from_direct_normal": {
+        "packages_added": [],
+        "packages_removed": [],
+        "package_feature_dependency_changes": [
+          {
+            "package": "pg_qdrant@0.0.1",
+            "features_added": [
+              "p0-managed-helper"
+            ],
+            "features_removed": [],
+            "dependencies_added": [],
+            "dependencies_removed": []
+          }
+        ]
+      }
+    },
+    {
+      "profile": "helper-private",
+      "metadata_feature_arguments": [
+        "pg_qdrant/pg17",
+        "pg_qdrant/p0-managed-helper",
+        "pg_qdrant/p0-fault-injection",
+        "pg-qdrant-helper/p0-fault-injection"
+      ],
+      "requested_features": [
+        "pg_qdrant/pg17",
+        "pg_qdrant/p0-managed-helper",
+        "pg_qdrant/p0-fault-injection",
+        "pg-qdrant-helper/p0-fault-injection",
+        "pgrx/cshim"
+      ],
+      "full_inventory_sha256": "e08c4696e165b14e791086028db81953b3e1f67f81a68d5e2aa5e1080aeacdca",
+      "package_count": 395,
+      "registry_coordinates_checksums_match_direct_normal": true,
+      "workspace_packages": [
+        {
+          "package": "pg-qdrant-edge-probe@0.0.1",
+          "source": "workspace",
+          "checksum": null,
+          "license_expression": "AGPL-3.0-only",
+          "license_file_sha256": null,
+          "features": [
+            "default",
+            "p0-fault-injection"
+          ],
+          "dependencies": [
+            "libc@0.2.189",
+            "qdrant-edge@0.9.0",
+            "serde_json@1.0.151",
+            "tempfile@3.27.0"
+          ]
+        },
+        {
+          "package": "pg-qdrant-helper@0.0.1",
+          "source": "workspace",
+          "checksum": null,
+          "license_expression": "AGPL-3.0-only",
+          "license_file_sha256": null,
+          "features": [
+            "p0-fault-injection"
+          ],
+          "dependencies": [
+            "levenshtein_automata@0.2.1",
+            "libc@0.2.189",
+            "pg-qdrant-edge-probe@0.0.1",
+            "pg-qdrant-protocol@0.0.1",
+            "qdrant-edge@0.9.0",
+            "serde_json@1.0.151",
+            "sha2@0.11.0",
+            "tantivy-fst@0.5.0",
+            "tantivy@0.26.2"
+          ]
+        },
+        {
+          "package": "pg-qdrant-protocol@0.0.1",
+          "source": "workspace",
+          "checksum": null,
+          "license_expression": "AGPL-3.0-only",
+          "license_file_sha256": null,
+          "features": [],
+          "dependencies": [
+            "serde@1.0.229",
+            "serde_json@1.0.151"
+          ]
+        },
+        {
+          "package": "pg_qdrant@0.0.1",
+          "source": "workspace",
+          "checksum": null,
+          "license_expression": "AGPL-3.0-only",
+          "license_file_sha256": null,
+          "features": [
+            "p0-fault-injection",
+            "p0-managed-helper",
+            "pg17"
+          ],
+          "dependencies": [
+            "libc@0.2.189",
+            "pg-qdrant-edge-probe@0.0.1",
+            "pg-qdrant-protocol@0.0.1",
+            "pgrx@0.19.3",
+            "serde@1.0.229",
+            "serde_json@1.0.151"
+          ]
+        }
+      ],
+      "changes_from_direct_normal": {
+        "packages_added": [],
+        "packages_removed": [],
+        "package_feature_dependency_changes": [
+          {
+            "package": "pg-qdrant-edge-probe@0.0.1",
+            "features_added": [
+              "p0-fault-injection"
+            ],
+            "features_removed": [],
+            "dependencies_added": [
+              "libc@0.2.189"
+            ],
+            "dependencies_removed": []
+          },
+          {
+            "package": "pg-qdrant-helper@0.0.1",
+            "features_added": [
+              "p0-fault-injection"
+            ],
+            "features_removed": [],
+            "dependencies_added": [],
+            "dependencies_removed": []
+          },
+          {
+            "package": "pg_qdrant@0.0.1",
+            "features_added": [
+              "p0-fault-injection",
+              "p0-managed-helper"
+            ],
+            "features_removed": [],
+            "dependencies_added": [],
+            "dependencies_removed": []
+          }
+        ]
+      }
+    }
+  ],
+  "limitations": [
+    "Resolution only: this comparison does not verify compilation, runtime, or release support.",
+    "Cargo metadata resolves workspace packages; inclusion is not proof that a package is linked into a selected binary.",
+    "Helper-private explicitly selects both extension and helper-binary private features used by the image build.",
+    "Inventory hashes cover the same serialized full report produced by --profile; comparisons are against direct-normal."
+  ]
+}

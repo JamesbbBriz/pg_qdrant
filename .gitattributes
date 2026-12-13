@@ -1,0 +1,2 @@
+* text=auto eol=lf
+packaging/licenses/upstream/** -text -whitespace
