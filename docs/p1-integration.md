@@ -115,6 +115,14 @@ adds bounded term/phrase and distinct token/whole-key prefixes across recall
 and reranking branches. Full lexical quality, configurable analyzers and
 advanced APIs remain separate implementation gates.
 
+A source batch receipt is acknowledged only when its generation, storage
+epoch and consumer match and the consumer is `dirty`. A receipt that names only
+events already acknowledged by that exact consumer is discarded unchanged. It
+cannot move an in-flight consumer back to `building`, because that would also
+discard the genuine receipt of the in-flight batch. `ack_batch` trusts its
+caller for event membership and has no PUBLIC execute grant. A forged receipt for unflushed events is therefore outside the
+tested boundary.
+
 Run `crates/pg_qdrant/tests/run-p1.sh` against the installed helper build.
 `experiments/p1-ledger/run.sh` preserves the original independent transaction
 regressions. The full local act pipeline also runs the installed source-to-search and crash
@@ -150,6 +158,89 @@ two indexes, verifies that the PostgreSQL supervisor survives native owner
 replacement, and checks both exact durable tickets and current-only search.
 Committed removal cleans both prior and current epochs only with their exact
 persisted ownership and task receipts; an owner change alone is not uncertainty.
+
+### Bounded source-batch retries
+
+A failed source batch (engine error, invalid receipt or transport loss) starts
+or extends a per-index failure streak. The streak is marked by the leading
+event ID of the batch that started it (0 for an event-less backfill step). A
+later failure extends it when the failing batch still contains that marker;
+otherwise it starts a new streak.
+
+- Below `qdrant_internal.consumer_retry_limit()` (3) the consumer returns to
+  `building` with `next_retry_at` 1 s, then 4 s, later. The same storage epoch
+  is retried. Every event is reconciled against current source state, so an
+  unflushed partial attempt is overwritten point by point. Other indexes keep
+  their dispatch turn during the backoff.
+- The third failure of one streak quarantines the consumer: state `failed`,
+  `last_error` kept, no further dispatch.
+- The streak ends when a receipt containing the marker is acknowledged, or
+  when the consumer catches up. Earlier batches replayed after an owner
+  replacement do not end it.
+- Helper replacement within one supervisor process keeps both the counters
+  and the quarantine. Replay after a replacement starts at the epoch's first
+  event, so the batch that crashed the helper is re-sent inside a wider batch
+  that still contains the marker. When batch boundaries do not move, it is
+  quarantined by its third crash, inside the supervisor's four-start budget,
+  and the next helper serves the other indexes.
+- A fresh supervisor process (worker or PostgreSQL restart) starts a new
+  supervisor session (`qdrant_internal.supervisor_session`). The first
+  rotation of each consumer under that session clears its counters and
+  quarantine, including a consumer whose catalog row was locked by a
+  management transaction at startup and is rotated later by dispatch.
+- `qdrant.retry_index(name)` (owner-only, `42501` otherwise) releases a
+  quarantined consumer. It rotates the storage epoch and consumer identity,
+  records the failed epoch in `prior_epochs` for drop cleanup, and replays
+  every retained event into a fresh shard with a fresh budget. A live helper
+  closes the superseded epoch's shard when the first batch of the new epoch
+  opens, so repeated retries do not accumulate open shards. On a
+  non-quarantined index it returns `retried=false` and changes nothing. It
+  does not repair the cause; an unrepaired batch is quarantined again.
+  `rebuild_index` still requires a ready consumer and cannot do this.
+- `await_changes` returns immediately with `error='consumer_failed'`,
+  `last_error` and `consecutive_failures` once the consumer is quarantined,
+  instead of waiting out its timeout.
+
+Generation builds, retirements and abandoned-storage cleanup keep their
+existing first-failure task semantics. A generation switch resets the counters.
+
+**Backpressure contract.** PostgreSQL is the source of truth. Source DML is
+never rejected, delayed or throttled because of indexing backlog, a retrying
+consumer or a quarantined one; capture stays transactional and the outbox
+grows. Callers that need admission control use `track_changes` and
+`await_changes` with a timeout. `index_status` reports the backlog:
+
+- `pending_events`: events not acknowledged by the current epoch;
+- `oldest_pending_age_seconds`: age of the oldest of them, measured from its
+  capture statement (`outbox.captured_at`), not its commit; `null` when none;
+- `outbox_events`: all retained events, acknowledged or not;
+- `consecutive_failures`, `retry_limit` and `next_retry_at`.
+
+A quarantined index is not compacted (`index_not_ready`), so its outbox grows
+until it is retried or dropped. No byte or age limit is enforced on the outbox.
+
+The installed regression `verify_outbox.py` (group `outbox`) uses a
+deterministic, non-fault-build trigger. As superuser, in the same transaction
+as a source update, it replaces the ledger body with 70000 bytes, which the
+helper rejects (`source batch exceeds bounds`) on every attempt. It checks:
+
+- a repaired row is delivered by the next backoff retry in the same epoch;
+- three failures quarantine the index within about 5 s, and `await_changes`
+  returns `consumer_failed`;
+- a second index stays durable throughout;
+- 50 writer inserts succeed during quarantine while backlog size and age are
+  reported;
+- SIGKILL of the helper keeps the quarantine, and SIGTERM of the supervisor
+  clears it;
+- `retry_index` is owner-only, is a no-op on a healthy index, requarantines an
+  unrepaired batch, and after a repair rotates the epoch and delivers.
+
+It does not establish crash-looping helper quarantine: a batch that kills
+the helper repeatedly is reasoned about above but has no persistent fault
+hook or test. It also does not establish behavior under a real Edge engine
+error or a sustained storage failure; the ENOSPC fixture
+(`run-p1-storage.sh`) was not rerun with this policy. The fault build's
+one-shot markers, `verify_transport.py` and the crash matrix, still pass.
 
 The dedicated ENOSPC fixture mounts tmpfs directly at the database's exact Edge
 root, without a root symlink. A fresh container prepares fixed mount parents,

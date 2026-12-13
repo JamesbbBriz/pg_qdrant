@@ -202,7 +202,8 @@ BEGIN
    settings=CASE WHEN j.engine_config IS NULL THEN settings ELSE jsonb_set(settings,'{engine}',j.engine_config) END
  WHERE index_id=i.index_id;
  UPDATE qdrant_internal.consumer_state SET generation=j.generation,storage_epoch=j.storage_epoch,consumer_id=j.consumer_id,
-   engine_instance=j.engine_instance,state='ready',last_error=NULL,updated_at=clock_timestamp() WHERE index_name=i.index_name;
+   engine_instance=j.engine_instance,state='ready',last_error=NULL,updated_at=clock_timestamp(),
+   failure_count=0,failure_event=NULL,retry_after=NULL WHERE index_name=i.index_name;
  UPDATE qdrant_internal.generation_reservations SET state='succeeded',updated_at=clock_timestamp() WHERE task_id=j.task_id;
 END $$;
 
@@ -241,8 +242,7 @@ BEGIN
    WHERE task_id=(p_error->>'task_id')::uuid AND index_id=i.index_id AND storage_epoch::text=p_error->>'epoch'
      AND state IN ('building','dirty','catching_up');
  ELSE
-   UPDATE qdrant_internal.consumer_state SET state='failed',last_error=left(p_error->>'error',4096)
-   WHERE index_name=i.index_name AND storage_epoch::text=p_error->>'epoch';
+   PERFORM qdrant_internal.record_source_failure(i.index_name,p_error);
  END IF;
 END $$;
 

@@ -71,6 +71,8 @@ CREATE TABLE qdrant_internal.outbox (
     projection jsonb,
     origin text NOT NULL CHECK (origin IN ('backfill', 'source_write', 'truncate')),
     ticket_id uuid REFERENCES qdrant_internal.change_tickets(ticket_id) ON DELETE CASCADE,
+    -- Capture (statement) time, not commit time; reported as backlog age only.
+    captured_at timestamptz NOT NULL DEFAULT clock_timestamp(),
     CHECK ((operation = 'delete' AND projection IS NULL)
         OR (operation = 'upsert' AND fingerprint ~ '^[0-9a-f]{64}$' AND projection IS NOT NULL))
 );
@@ -82,7 +84,24 @@ CREATE TABLE qdrant_internal.consumer_state (
     engine_instance text NOT NULL CHECK (engine_instance ~ '^[0-9a-f]{32}$'),
     state text NOT NULL DEFAULT 'building' CHECK (state IN ('building','ready','dirty','failed')),
     last_error text,
-    updated_at timestamptz NOT NULL DEFAULT clock_timestamp()
+    updated_at timestamptz NOT NULL DEFAULT clock_timestamp(),
+    -- Bounded source-batch retries: failures in the streak marked by
+    -- failure_event (0 for an event-less backfill step). 'failed' is reached
+    -- only at qdrant_internal.consumer_retry_limit() and is cleared only by
+    -- qdrant.retry_index, a fresh supervisor process or a generation switch.
+    failure_count integer NOT NULL DEFAULT 0 CHECK (failure_count >= 0),
+    failure_event bigint,
+    retry_after timestamptz,
+    -- Supervisor session whose failure counters this row carries. A rotation
+    -- under a different session clears them, even for a row that was locked
+    -- (and skipped) when that supervisor started.
+    failure_session uuid
+);
+-- One row: the session of the supervisor process that last started. Rotations
+-- compare consumer_state.failure_session against it.
+CREATE TABLE qdrant_internal.supervisor_session (
+    singleton boolean PRIMARY KEY DEFAULT true CHECK (singleton),
+    session_id uuid NOT NULL
 );
 CREATE TABLE qdrant_internal.event_ack (
     event_id bigint PRIMARY KEY REFERENCES qdrant_internal.outbox ON DELETE CASCADE,

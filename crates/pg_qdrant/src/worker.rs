@@ -289,7 +289,7 @@ fn run(database_oid: u32) -> Result<(), ProbeError> {
             let instance = process_status["engine_instance"]
                 .as_str()
                 .expect("ready owner identity");
-            crate::consumer::reset(instance);
+            crate::consumer::reset(instance, consumer_instance.is_none());
             consumer_instance = Some(instance.to_owned());
         }
         #[cfg(not(feature = "p0-managed-helper"))]

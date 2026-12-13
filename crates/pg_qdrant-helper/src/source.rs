@@ -360,6 +360,14 @@ impl SourceOwner {
             return Err(error("representation contract changed within a generation"));
         }
         if !self.shards.contains_key(&key) {
+            // A storage epoch supersedes every earlier epoch of the same
+            // generation (qdrant.retry_index rotates it inside a live helper).
+            // Close those shards so failed epochs cannot accumulate toward the
+            // open-shard and address-space limits; their files stay bound and
+            // are removed by retirement or drop cleanup.
+            let generation_prefix = format!("{}-{}-", batch.index_id, batch.generation);
+            self.shards
+                .retain(|open, _| !open.starts_with(&generation_prefix));
             if self.shards.len() >= 32 {
                 return Err(ProbeError::invalid("open shard limit reached"));
             }
@@ -2041,8 +2049,20 @@ mod tests {
         batch.events[0].body = None;
         batch.events[0].payload = None;
         batch.events[0].payload_fingerprint = None;
-        owner.apply(batch).unwrap();
+        owner.apply(batch.clone()).unwrap();
         assert_eq!(count(&owner, "new"), 0);
+        // A rotated storage epoch (qdrant.retry_index in a live helper) closes
+        // the superseded epoch's shard, and the superseded epoch stays
+        // bound: it is never reopened as a clean generation.
+        let rotated = SourceBatch {
+            storage_epoch: "00000000-0000-0000-0000-0000000000e2".into(),
+            consumer_id: "00000000-0000-0000-0000-0000000000e2".into(),
+            ..batch.clone()
+        };
+        assert_eq!(owner.apply(rotated).unwrap()["flushed"], true);
+        assert_eq!(owner.shards.len(), 1);
+        assert!(!owner.shards.contains_key(&key));
+        assert!(owner.apply(batch).is_err());
         drop(owner);
         std::fs::remove_dir_all(root).unwrap();
     }

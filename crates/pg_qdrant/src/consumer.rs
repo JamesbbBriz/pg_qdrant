@@ -22,12 +22,16 @@ fn installed() -> bool {
     }
 }
 
-pub fn reset(instance: &str) {
+/// `clear_failures` is set for the first owner of a fresh supervisor process:
+/// a worker or PostgreSQL restart is an explicit recovery that clears bounded
+/// retry counters and quarantine. Helper replacement within one supervisor
+/// keeps them, so a batch that kills the helper still reaches the bound.
+pub fn reset(instance: &str, clear_failures: bool) {
     BackgroundWorker::transaction(|| {
         if installed() {
             Spi::run_with_args(
-                "SELECT qdrant_internal.consumer_reset($1)",
-                &[instance.into()],
+                "SELECT qdrant_internal.consumer_reset($1,$2)",
+                &[instance.into(), clear_failures.into()],
             )
             .expect("consumer reset")
         }
@@ -76,7 +80,9 @@ pub fn complete(batch: SourceBatch, result: &Result<Value, ProbeError>) {
                 .expect("exact event ACK");
         } else {
             let message = JsonB(
+                // lead_event and event_ids identify the batch for the bounded retry count.
                 json!({"index_id":batch.index_id,"epoch":batch.storage_epoch,"task_id":batch.task_id,"retire":batch.retire,
+                "lead_event":ids.first().copied().unwrap_or(0),"event_ids":ids,
                 "error":result.as_ref().err().map(|e|e.message.as_str()).unwrap_or("invalid flush receipt"),
                 "error_code":result.as_ref().err().map(|e|e.code.as_str()).unwrap_or("invalid_flush_receipt")}),
             );

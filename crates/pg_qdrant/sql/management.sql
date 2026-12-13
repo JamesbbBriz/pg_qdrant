@@ -121,20 +121,29 @@ BEGIN
  ready:=c.state='ready' AND c.generation=t.generation AND qdrant_internal.p1_service_ready(c.engine_instance)
         AND qdrant_internal.p1_index_status(t.index_name)->>'capture_state'='capturing';
  reason:=CASE WHEN c.generation<>t.generation THEN 'generation_invalidated'
+              WHEN c.state='failed' THEN 'consumer_failed'
               WHEN NOT coalesce(ready,false) THEN coalesce(c.last_error,'index_not_ready') END;
  RETURN jsonb_build_object('ticket',p_ticket,'committed',true,'applied',pending=0 AND coalesce(ready,false),
    'durable',pending=0 AND coalesce(ready,false),'pending_events',pending,'timed_out',false,
-   'error',reason,'generation',t.generation);
+   'error',reason,'generation',t.generation,'last_error',c.last_error,
+   'consecutive_failures',coalesce(c.failure_count,0));
 END $$;
 
 CREATE FUNCTION qdrant.index_status(p_index_name text) RETURNS jsonb
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path=pg_catalog,pg_temp AS $$
 DECLARE result jsonb; owner_status jsonb; c qdrant_internal.consumer_state%ROWTYPE;
+        pending bigint; oldest timestamptz;
 BEGIN
  PERFORM qdrant_internal.require_index(p_index_name,true);
  owner_status:=qdrant_internal.p1_start_consumer();
  SELECT * INTO c FROM qdrant_internal.consumer_state WHERE index_name=p_index_name;
  result:=qdrant_internal.p1_index_status(p_index_name);
+ -- Backlog visibility only. PostgreSQL is the source of truth: no backlog
+ -- size or age ever rejects or slows source DML. Callers that need admission
+ -- use track_changes/await_changes with a timeout.
+ SELECT count(*),min(e.captured_at) INTO pending,oldest FROM qdrant_internal.outbox e
+   LEFT JOIN qdrant_internal.event_ack a USING(event_id) WHERE e.index_name=p_index_name
+   AND (a.event_id IS NULL OR a.storage_epoch IS DISTINCT FROM c.storage_epoch);
  RETURN result || jsonb_build_object('state',CASE WHEN result->>'capture_state'<>'capturing'
    OR NOT (owner_status->>'engine_ready')::boolean OR c.engine_instance IS DISTINCT FROM owner_status->>'engine_instance'
    THEN 'degraded' ELSE coalesce(c.state,'registered') END,
@@ -145,9 +154,12 @@ BEGIN
    'search_settings',(SELECT coalesce(settings->'search','{}') FROM qdrant_internal.index_catalog WHERE index_name=p_index_name),
    'engine_index_ready',c.state='ready' AND result->>'capture_state'='capturing'
       AND (owner_status->>'engine_ready')::boolean AND c.engine_instance=owner_status->>'engine_instance',
-   'pending_events',(SELECT count(*) FROM qdrant_internal.outbox e
-      LEFT JOIN qdrant_internal.event_ack a USING(event_id) WHERE e.index_name=p_index_name
-      AND (a.event_id IS NULL OR a.storage_epoch IS DISTINCT FROM c.storage_epoch)));
+   'pending_events',pending,
+   'oldest_pending_age_seconds',round(extract(epoch FROM clock_timestamp()-oldest)::numeric,3),
+   'outbox_events',(SELECT count(*) FROM qdrant_internal.outbox WHERE index_name=p_index_name),
+   'consecutive_failures',coalesce(c.failure_count,0),
+   'retry_limit',qdrant_internal.consumer_retry_limit(),
+   'next_retry_at',c.retry_after);
 END $$;
 
 CREATE FUNCTION qdrant.await_changes(ticket uuid, timeout_ms integer DEFAULT 5000) RETURNS jsonb
@@ -165,7 +177,11 @@ BEGIN
  deadline:=clock_timestamp()+timeout_ms*interval '1 millisecond';
  LOOP
    result:=qdrant_internal.ticket_status(ticket);
-   IF (result->>'durable')::boolean OR result->>'error'='generation_invalidated' THEN RETURN result; END IF;
+   -- A quarantined consumer will not progress without qdrant.retry_index:
+   -- report it now rather than waiting out the timeout.
+   IF (result->>'durable')::boolean OR result->>'error' IN ('generation_invalidated','consumer_failed') THEN
+     RETURN result;
+   END IF;
    IF clock_timestamp()>=deadline THEN RETURN result || jsonb_build_object('timed_out',true); END IF;
    PERFORM pg_sleep(0.01);
  END LOOP;
@@ -178,8 +194,34 @@ BEGIN
  RETURN qdrant_internal.queue_index_drop(p_index_name);
 END $$;
 
+-- Owner-only release of a quarantined source consumer. Like owner
+-- replacement it rotates the storage epoch and consumer identity: the failed
+-- epoch is never trusted again (it is kept in prior_epochs for drop cleanup)
+-- and every retained event is replayed into a fresh shard with a fresh retry
+-- budget. It does not repair the cause: a batch that still fails is
+-- quarantined again after the same bound.
+CREATE FUNCTION qdrant.retry_index(p_index_name text) RETURNS jsonb
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path=pg_catalog,pg_temp AS $$
+DECLARE c qdrant_internal.consumer_state%ROWTYPE;
+BEGIN
+ PERFORM qdrant_internal.require_index(p_index_name,true);
+ PERFORM 1 FROM qdrant_internal.index_catalog WHERE index_name=p_index_name FOR NO KEY UPDATE NOWAIT;
+ SELECT * INTO c FROM qdrant_internal.consumer_state WHERE index_name=p_index_name FOR UPDATE;
+ IF NOT FOUND OR c.state<>'failed' THEN
+   RETURN jsonb_build_object('index_name',p_index_name,'retried',false,'state',c.state,
+     'consecutive_failures',coalesce(c.failure_count,0));
+ END IF;
+ UPDATE qdrant_internal.consumer_state SET storage_epoch=gen_random_uuid(),consumer_id=gen_random_uuid(),
+   state='building',failure_count=0,failure_event=NULL,retry_after=NULL,last_error=NULL,
+   updated_at=clock_timestamp() WHERE index_name=p_index_name;
+ PERFORM qdrant_internal.p1_start_consumer();
+ RETURN jsonb_build_object('index_name',p_index_name,'retried',true,'state','building',
+   'previous_error',c.last_error,'previous_failures',c.failure_count);
+END $$;
+
 REVOKE ALL ON ALL TABLES IN SCHEMA qdrant_internal FROM PUBLIC;
 REVOKE ALL ON ALL SEQUENCES IN SCHEMA qdrant_internal FROM PUBLIC;
 REVOKE ALL ON ALL FUNCTIONS IN SCHEMA qdrant_internal FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION qdrant.create_index(text,regclass,name,jsonb),qdrant.index_status(text),
- qdrant.drop_index(text),qdrant.track_changes(text),qdrant.await_changes(uuid,integer) TO PUBLIC;
+ qdrant.drop_index(text),qdrant.track_changes(text),qdrant.await_changes(uuid,integer),
+ qdrant.retry_index(text) TO PUBLIC;
