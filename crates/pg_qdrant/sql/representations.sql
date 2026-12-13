@@ -14,11 +14,16 @@ CREATE TABLE qdrant_internal.representation_state (
  representation_fingerprint text,
  state text NOT NULL CHECK(state IN ('ready','stale','missing','failed')),
  vector jsonb,
+ -- Encoder-reported failure for exactly this incarnation and source fingerprint.
+ failure_reason text CHECK(octet_length(failure_reason) BETWEEN 1 AND 1024),
+ failed_at timestamptz,
  PRIMARY KEY(index_name,name,tagged_key),
  FOREIGN KEY(index_name,name) REFERENCES qdrant_internal.representation_catalog ON DELETE CASCADE,
  FOREIGN KEY(index_name,tagged_key) REFERENCES qdrant_internal.source_state ON DELETE CASCADE,
  CHECK((state='ready' AND vector IS NOT NULL AND representation_fingerprint IS NOT NULL)
-       OR (state<>'ready' AND vector IS NULL))
+       OR (state<>'ready' AND vector IS NULL)),
+ CHECK((state='failed' AND failure_reason IS NOT NULL AND failed_at IS NOT NULL)
+       OR (state<>'failed' AND failure_reason IS NULL AND failed_at IS NULL))
 );
 
 CREATE FUNCTION qdrant_internal.validate_dense(p_vector jsonb, p_contract jsonb) RETURNS jsonb
@@ -284,10 +289,23 @@ BEGIN
                   'incarnation',p_inc,'vector',vector)::text,'UTF8')),'hex');
      vectors:=vectors||jsonb_build_object(slot.name,vector);
    END IF;
-   INSERT INTO qdrant_internal.representation_state VALUES(p_name,slot.name,p_key,p_inc,p_fingerprint,fingerprint,status,vector)
+   -- A reported encoder failure survives captures that leave the same live
+   -- incarnation and source fingerprint without a ready output (for example a
+   -- payload-only update). New text, key reuse, DELETE or a valid output reset it.
+   INSERT INTO qdrant_internal.representation_state AS r
+     VALUES(p_name,slot.name,p_key,p_inc,p_fingerprint,fingerprint,status,vector)
    ON CONFLICT(index_name,name,tagged_key) DO UPDATE SET incarnation=excluded.incarnation,
      source_fingerprint=excluded.source_fingerprint,representation_fingerprint=excluded.representation_fingerprint,
-     state=excluded.state,vector=excluded.vector;
+     state=CASE WHEN r.state='failed' AND NOT p_deleted AND excluded.state<>'ready'
+       AND r.incarnation=excluded.incarnation AND r.source_fingerprint IS NOT DISTINCT FROM excluded.source_fingerprint
+       THEN 'failed' ELSE excluded.state END,
+     failure_reason=CASE WHEN r.state='failed' AND NOT p_deleted AND excluded.state<>'ready'
+       AND r.incarnation=excluded.incarnation AND r.source_fingerprint IS NOT DISTINCT FROM excluded.source_fingerprint
+       THEN r.failure_reason END,
+     failed_at=CASE WHEN r.state='failed' AND NOT p_deleted AND excluded.state<>'ready'
+       AND r.incarnation=excluded.incarnation AND r.source_fingerprint IS NOT DISTINCT FROM excluded.source_fingerprint
+       THEN r.failed_at END,
+     vector=excluded.vector;
  END LOOP;
  RETURN vectors;
 END $$;
@@ -304,15 +322,23 @@ LANGUAGE sql STABLE SET search_path=pg_catalog,pg_temp AS $$
       'stale',count(*) FILTER(WHERE s.state='stale'),'missing',count(*) FILTER(WHERE s.state='missing'),
       'failed',count(*) FILTER(WHERE s.state='failed')) FROM qdrant_internal.representation_state s
     JOIN qdrant_internal.source_state src USING(index_name,tagged_key)
-    WHERE s.index_name=c.index_name AND s.name=c.name AND NOT src.tombstone))),'{}'::jsonb)
+    WHERE s.index_name=c.index_name AND s.name=c.name AND NOT src.tombstone),
+   'last_failure',(SELECT jsonb_build_object('key',s.tagged_key,'incarnation',s.incarnation,
+      'source_fingerprint',s.source_fingerprint,'error',s.failure_reason,'failed_at',s.failed_at)
+    FROM qdrant_internal.representation_state s
+    JOIN qdrant_internal.source_state src USING(index_name,tagged_key)
+    WHERE s.index_name=c.index_name AND s.name=c.name AND s.state='failed' AND NOT src.tombstone
+    ORDER BY s.failed_at DESC,src.point_id DESC LIMIT 1))),'{}'::jsonb)
  FROM qdrant_internal.representation_catalog c WHERE c.index_name=p_name
 $$;
 
-CREATE FUNCTION qdrant.encoding_inputs(p_name text,p_representation text,p_limit integer DEFAULT 100)
-RETURNS jsonb LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path=pg_catalog,pg_temp AS $$
-DECLARE i qdrant_internal.index_catalog%ROWTYPE; c jsonb; result jsonb; field text;
+-- Shared encoder admission: encoding_inputs and report_encoding_failure must
+-- authorize exactly the same callers (index owner domain, source/indexed/payload
+-- column SELECT and UPDATE on every declared output column).
+CREATE FUNCTION qdrant_internal.require_encoder(p_name text,p_representation text) RETURNS jsonb
+LANGUAGE plpgsql VOLATILE SET search_path=pg_catalog,pg_temp AS $$
+DECLARE i qdrant_internal.index_catalog%ROWTYPE; c jsonb; field text;
 BEGIN
- IF p_limit IS NULL OR p_limit NOT BETWEEN 1 AND 100 THEN RAISE EXCEPTION 'encoding limit must be 1..100' USING ERRCODE='22023'; END IF;
  PERFORM qdrant_internal.require_index(p_name);
  SELECT * INTO STRICT i FROM qdrant_internal.index_catalog WHERE index_name=p_name FOR KEY SHARE NOWAIT;
  EXECUTE format('LOCK TABLE ONLY %s IN ACCESS SHARE MODE NOWAIT',i.source_oid::regclass);
@@ -325,6 +351,16 @@ BEGIN
      RAISE EXCEPTION 'Model output column UPDATE required' USING ERRCODE='42501';
    END IF;
  END LOOP;
+ RETURN c;
+END $$;
+
+CREATE FUNCTION qdrant.encoding_inputs(p_name text,p_representation text,p_limit integer DEFAULT 100)
+RETURNS jsonb LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path=pg_catalog,pg_temp AS $$
+DECLARE i qdrant_internal.index_catalog%ROWTYPE; c jsonb; result jsonb;
+BEGIN
+ IF p_limit IS NULL OR p_limit NOT BETWEEN 1 AND 100 THEN RAISE EXCEPTION 'encoding limit must be 1..100' USING ERRCODE='22023'; END IF;
+ c:=qdrant_internal.require_encoder(p_name,p_representation);
+ SELECT * INTO STRICT i FROM qdrant_internal.index_catalog WHERE index_name=p_name;
  EXECUTE format('SELECT coalesce(jsonb_agg(row_data),''[]''::jsonb) FROM
    (SELECT jsonb_build_object(''key'',s.tagged_key,''incarnation'',s.incarnation,''revision'',s.revision,
     ''source_fingerprint'',s.fingerprint,''text'',t.%I,''model'', $2,''representation'',$3,
@@ -335,11 +371,70 @@ BEGIN
        ''scope'',CASE WHEN $2->>''kind''=''token_vectors'' THEN ''each token'' ELSE ''complete vector'' END)) AS row_data
     FROM qdrant_internal.source_state s JOIN ONLY %s t ON t.%I=(s.tagged_key->>''value'')::%s
     JOIN qdrant_internal.representation_state r ON r.index_name=s.index_name AND r.tagged_key=s.tagged_key AND r.name=$3
-    WHERE s.index_name=$1 AND NOT s.tombstone AND r.state<>''ready''
+    WHERE s.index_name=$1 AND NOT s.tombstone AND r.state NOT IN (''ready'',''failed'')
       AND s.fingerprint=encode(sha256(convert_to(t.%I,''UTF8'')),''hex'') ORDER BY s.point_id LIMIT $4) rows',
     i.text_field,i.source_oid::regclass,i.key_field,i.key_type::regtype,i.text_field)
     INTO result USING p_name,c,p_representation,p_limit;
  RETURN result;
+END $$;
+
+-- An external encoder reports that it cannot produce output for one exact
+-- source version. The report is fenced like a late output: a changed body,
+-- DELETE/key reuse or an already-ready slot rejects it with 55000.
+CREATE FUNCTION qdrant.report_encoding_failure(p_name text,p_representation text,p_key jsonb,
+ p_incarnation uuid,p_source_fingerprint text,p_error text) RETURNS jsonb
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path=pg_catalog,pg_temp AS $$
+DECLARE i qdrant_internal.index_catalog%ROWTYPE; s qdrant_internal.source_state%ROWTYPE;
+        r qdrant_internal.representation_state%ROWTYPE; live text; reported_at timestamptz:=clock_timestamp();
+BEGIN
+ IF p_error IS NULL OR octet_length(p_error) NOT BETWEEN 1 AND 1024 THEN
+   RAISE EXCEPTION 'Encoding failure reason must be 1..1024 bytes' USING ERRCODE='22023';
+ END IF;
+ IF p_key IS NULL OR jsonb_typeof(p_key)<>'object' OR p_incarnation IS NULL OR p_source_fingerprint IS NULL THEN
+   RAISE EXCEPTION 'Typed source key, incarnation and source fingerprint required' USING ERRCODE='22023';
+ END IF;
+ PERFORM qdrant_internal.require_encoder(p_name,p_representation);
+ SELECT * INTO STRICT i FROM qdrant_internal.index_catalog WHERE index_name=p_name;
+ -- Lock order matches capture: source_state, then representation_state.
+ SELECT * INTO s FROM qdrant_internal.source_state WHERE index_name=p_name AND tagged_key=p_key FOR SHARE NOWAIT;
+ IF FOUND AND NOT s.tombstone AND s.incarnation=p_incarnation AND s.fingerprint=p_source_fingerprint THEN
+   EXECUTE format('SELECT encode(sha256(convert_to(t.%I,''UTF8'')),''hex'') FROM ONLY %s t WHERE t.%I=($1)::%s',
+     i.text_field,i.source_oid::regclass,i.key_field,i.key_type::regtype) INTO live USING s.tagged_key->>'value';
+   SELECT * INTO r FROM qdrant_internal.representation_state
+     WHERE index_name=p_name AND name=p_representation AND tagged_key=p_key FOR UPDATE NOWAIT;
+ END IF;
+ IF live IS DISTINCT FROM p_source_fingerprint OR r.state IS NULL OR r.incarnation IS DISTINCT FROM p_incarnation
+    OR r.source_fingerprint IS DISTINCT FROM p_source_fingerprint THEN
+   RAISE EXCEPTION 'Stale encoding failure report: %',p_representation USING ERRCODE='55000';
+ END IF;
+ IF r.state='ready' THEN
+   RAISE EXCEPTION 'Representation is already ready for this source version' USING ERRCODE='55000';
+ END IF;
+ -- No Edge change is needed: a non-ready slot already has no native vector.
+ UPDATE qdrant_internal.representation_state SET state='failed',failure_reason=p_error,failed_at=reported_at
+   WHERE index_name=p_name AND name=p_representation AND tagged_key=p_key;
+ RETURN jsonb_build_object('index_name',p_name,'representation',p_representation,'key',p_key,
+   'incarnation',p_incarnation,'source_fingerprint',p_source_fingerprint,'previous_state',r.state,
+   'state','failed','failed_at',reported_at);
+END $$;
+
+-- Owner-only re-admission of failed slots whose source version is still current.
+CREATE FUNCTION qdrant.retry_encoding_failures(p_name text,p_representation text) RETURNS jsonb
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path=pg_catalog,pg_temp AS $$
+DECLARE n bigint;
+BEGIN
+ PERFORM qdrant_internal.require_index(p_name,true);
+ PERFORM 1 FROM qdrant_internal.index_catalog WHERE index_name=p_name FOR KEY SHARE NOWAIT;
+ IF NOT EXISTS(SELECT 1 FROM qdrant_internal.representation_catalog WHERE index_name=p_name AND name=p_representation) THEN
+   RAISE EXCEPTION 'Unknown named representation' USING ERRCODE='22023';
+ END IF;
+ UPDATE qdrant_internal.representation_state r SET state='stale',failure_reason=NULL,failed_at=NULL
+   FROM qdrant_internal.source_state s
+   WHERE r.index_name=p_name AND r.name=p_representation AND r.state='failed'
+     AND s.index_name=r.index_name AND s.tagged_key=r.tagged_key AND NOT s.tombstone
+     AND s.incarnation=r.incarnation AND s.fingerprint=r.source_fingerprint;
+ GET DIAGNOSTICS n=ROW_COUNT;
+ RETURN jsonb_build_object('index_name',p_name,'representation',p_representation,'reset',n);
 END $$;
 
 CREATE FUNCTION qdrant_internal.admit_representation(p_name text,p_queries jsonb) RETURNS jsonb
@@ -387,3 +482,5 @@ END $$;
 REVOKE ALL ON ALL TABLES IN SCHEMA qdrant_internal FROM PUBLIC;
 REVOKE ALL ON ALL FUNCTIONS IN SCHEMA qdrant_internal FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION qdrant.encoding_inputs(text,text,integer) TO PUBLIC;
+GRANT EXECUTE ON FUNCTION qdrant.report_encoding_failure(text,text,jsonb,uuid,text,text),
+ qdrant.retry_encoding_failures(text,text) TO PUBLIC;

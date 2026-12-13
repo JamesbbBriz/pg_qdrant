@@ -1,6 +1,7 @@
 """Named dense BYOV through source DML, real Edge writes and source rechecks."""
 import json
 import math
+import uuid
 
 
 def run(sql, ready, ticket_from, checks):
@@ -172,8 +173,158 @@ def run(sql, ready, ticket_from, checks):
     checks += ['4096-dimensional model output and native query use bounded source/search IPC profiles',
                'native dot, cosine, Euclidean and Manhattan distances match declared dense schemas']
 
+    verify_encoding_failures(sql, ready, ticket_from, checks, contract)
+
     def replayed():
         ready('model_docs')
         assert semantic()=='["1", "2"]'
         hybrid_goldens('whale')
     return replayed
+
+
+def verify_encoding_failures(sql, ready, ticket_from, checks, contract):
+    """Encoder failure reports are version-fenced, excluded and owner-retryable."""
+    sql('CREATE TABLE failure_docs(id bigint PRIMARY KEY,body text NOT NULL,embedding jsonb,'
+        'embedding_source text,embedding_incarnation uuid,embedding_model text,embedding_version text)')
+    sql("INSERT INTO failure_docs(id,body) VALUES(1,'alpha failure'),(2,'beta failure')")
+    sql("SELECT qdrant.create_index('failure_docs','failure_docs','id','" +
+        json.dumps({'text': {'fields': ['body']}, 'representations': {'dense': contract}}) + "')")
+    ready('failure_docs')
+    query = json.dumps({'dense': {'model_id': 'fixture-model', 'model_version': 'r1', 'vector': [1, 0]}})
+
+    def inputs():
+        return {r['key']['value']: r for r in
+                json.loads(sql("SELECT qdrant.encoding_inputs('failure_docs','dense')"))}
+
+    def rows():
+        return json.loads(sql("SELECT qdrant.index_status('failure_docs')"))['representations']['dense']
+
+    def report(request, error='model timeout', ok=True, role=None):
+        prefix = 'SET ROLE ' + role + '; ' if role else ''
+        return sql(prefix + "SELECT qdrant.report_encoding_failure('failure_docs','dense','" +
+                   json.dumps(request['key']) + "','" + request['incarnation'] + "','" +
+                   request['source_fingerprint'] + "','" + error + "')", ok=ok)
+
+    def commit(statement):
+        ticket = ticket_from(sql('BEGIN; ' + statement + "; SELECT qdrant.track_changes('failure_docs'); COMMIT"))
+        assert json.loads(sql("SELECT qdrant.await_changes('" + ticket + "',10000)"))['durable']
+
+    def write_output(request, vector):
+        commit("UPDATE failure_docs SET embedding='" + json.dumps(vector) + "',embedding_source='" +
+               request['source_fingerprint'] + "',embedding_incarnation='" + request['incarnation'] +
+               "',embedding_model='fixture-model',embedding_version='r1' WHERE id=" + request['key']['value'])
+
+    requests = inputs()
+    assert set(requests) == {'1', '2'}, requests
+    first = requests['1']
+    reported = json.loads(report(first))
+    assert reported['state'] == 'failed' and reported['previous_state'] == 'missing', reported
+    status = rows()
+    assert status['rows'] == {'ready': 0, 'stale': 0, 'missing': 1, 'failed': 1}, status
+    failure = status['last_failure']
+    assert failure['error'] == 'model timeout' and failure['key'] == first['key'], failure
+    assert failure['incarnation'] == first['incarnation'] and failure['failed_at'], failure
+    assert set(inputs()) == {'2'}
+    # A repeated report for the same version refreshes the reason.
+    report(first, 'gpu out of memory')
+    assert rows()['last_failure']['error'] == 'gpu out of memory'
+    # The reason is bounded before any state change.
+    assert '22023' in report(first, 'x' * 1025, ok=False)
+    assert '22023' in report(first, '', ok=False)
+    report(first, 'y' * 1024)
+    assert rows()['last_failure']['error'] == 'y' * 1024
+    checks.append('encoder failure report marks the exact slot failed, bounds the reason and leaves encoding inputs')
+
+    write_output(requests['2'], [0, 1])
+    status = rows()
+    assert status['rows'] == {'ready': 1, 'stale': 0, 'missing': 0, 'failed': 1}, status
+    assert '55000' in sql("SELECT * FROM qdrant.search('failure_docs','failure','semantic',10,'" + query + "')", ok=False)
+    assert '55000' in sql("SELECT * FROM qdrant.search('failure_docs','failure','hybrid',10,'" + query + "')", ok=False)
+    # A ready slot cannot be overwritten by a failure report.
+    assert '55000' in report(requests['2'], ok=False)
+    # Same-version recapture (identical text, new revision) keeps the reported failure.
+    revision = "SELECT revision FROM qdrant_internal.source_state WHERE index_name='failure_docs' AND tagged_key->>'value'='1'"
+    before = int(sql(revision))
+    commit("UPDATE failure_docs SET body=body WHERE id=1")
+    assert int(sql(revision)) == before + 1
+    assert rows()['rows']['failed'] == 1 and rows()['last_failure']['error'] == 'y' * 1024
+    checks.append('failed slots keep semantic and hybrid admission closed and survive same-version recapture')
+
+    sql('GRANT SELECT ON failure_docs TO pgq_writer')
+    assert '42501' in report(first, role='pgq_writer', ok=False)
+    assert '42501' in sql("SET ROLE pgq_writer; SELECT qdrant.retry_encoding_failures('failure_docs','dense')", ok=False)
+    assert '42501' in sql("SET ROLE pgq_writer; SELECT qdrant.encoding_inputs('failure_docs','dense')", ok=False)
+    sql('REVOKE SELECT ON failure_docs FROM pgq_writer')
+    assert rows()['rows']['failed'] == 1
+    # Owner-domain access alone is not enough: reporting needs the same UPDATE
+    # privilege on every declared output column as delivering an output.
+    sql('CREATE ROLE pgq_encoder_owner NOLOGIN')
+    sql('CREATE TABLE failure_cols(id bigint PRIMARY KEY,body text NOT NULL,embedding jsonb,'
+        'embedding_source text,embedding_incarnation uuid,embedding_model text,embedding_version text)')
+    sql("INSERT INTO failure_cols(id,body) VALUES(1,'column failure')")
+    sql('ALTER TABLE failure_cols OWNER TO pgq_encoder_owner')
+    sql("SET ROLE pgq_encoder_owner; SELECT qdrant.create_index('failure_cols','failure_cols','id','" +
+        json.dumps({'text': {'fields': ['body']}, 'representations': {'dense': contract}}) + "')")
+    ready('failure_cols')
+    sql('REVOKE UPDATE ON failure_cols FROM pgq_encoder_owner; '
+        'GRANT UPDATE(body,embedding,embedding_source,embedding_incarnation,embedding_model) ON failure_cols TO pgq_encoder_owner')
+    column_request = json.loads(sql("SELECT qdrant.encoding_inputs('failure_cols','dense')"))[0]
+
+    def column_report(ok=False):
+        return sql("SET ROLE pgq_encoder_owner; SELECT qdrant.report_encoding_failure('failure_cols','dense','" +
+                   json.dumps(column_request['key']) + "','" + column_request['incarnation'] + "','" +
+                   column_request['source_fingerprint'] + "','column check')", ok=ok)
+    denied = column_report()
+    assert '42501' in denied and 'Model output column UPDATE required' in denied, denied
+    denied = sql("SET ROLE pgq_encoder_owner; SELECT qdrant.encoding_inputs('failure_cols','dense')", ok=False)
+    assert '42501' in denied and 'Model output column UPDATE required' in denied, denied
+    sql('GRANT UPDATE(embedding_version) ON failure_cols TO pgq_encoder_owner')
+    assert json.loads(column_report(ok=True).splitlines()[-1])['state'] == 'failed'
+    sql("SELECT qdrant.drop_index('failure_cols')")
+    sql('DROP TABLE failure_cols; DROP ROLE pgq_encoder_owner')
+
+    retried = json.loads(sql("SELECT qdrant.retry_encoding_failures('failure_docs','dense')"))
+    assert retried['reset'] == 1, retried
+    status = rows()
+    assert status['rows'] == {'ready': 1, 'stale': 1, 'missing': 0, 'failed': 0}, status
+    assert status['last_failure'] is None, status
+    again = inputs()
+    assert set(again) == {'1'} and again['1']['source_fingerprint'] == first['source_fingerprint']
+    assert json.loads(sql("SELECT qdrant.retry_encoding_failures('failure_docs','dense')"))['reset'] == 0
+    assert '22023' in sql("SELECT qdrant.retry_encoding_failures('failure_docs','absent')", ok=False)
+    checks.append('unauthorized failure report/retry rejected; owner retry re-admits current failed slots')
+
+    # A body change resets the failure; the old version's report is stale.
+    report(first)
+    commit("UPDATE failure_docs SET body='alpha changed' WHERE id=1")
+    status = rows()
+    assert status['rows']['failed'] == 0 and status['last_failure'] is None, status
+    assert '55000' in report(first, ok=False)
+    current = inputs()['1']
+    assert current['source_fingerprint'] != first['source_fingerprint']
+    assert '55000' in report(dict(current, incarnation=str(uuid.uuid4())), ok=False)
+    report(current, 'transient failure')
+    assert rows()['rows']['failed'] == 1
+    # A valid output for the failed version still completes the slot.
+    write_output(current, [1, 0])
+    status = rows()
+    assert status['rows'] == {'ready': 2, 'stale': 0, 'missing': 0, 'failed': 0}, status
+    assert status['last_failure'] is None, status
+    assert sql("SELECT coalesce(jsonb_agg(source_key ORDER BY rank),'[]') FROM qdrant.search("
+               "'failure_docs','failure','semantic',10,'" + query + "')") == '["1", "2"]'
+    assert '55000' in report(current, ok=False)
+    checks.append('text change resets failure and fences stale reports; valid output after failure becomes ready')
+
+    # DELETE/key reuse also resets a reported failure and fences the old incarnation.
+    commit("UPDATE failure_docs SET body='gamma failure' WHERE id=2")
+    target = inputs()['2']
+    report(target)
+    commit("DELETE FROM failure_docs WHERE id=2; INSERT INTO failure_docs(id,body) VALUES(2,'gamma failure')")
+    assert rows()['rows']['failed'] == 0
+    assert '55000' in report(target, ok=False)
+    reused = inputs()['2']
+    assert reused['incarnation'] != target['incarnation']
+    assert reused['source_fingerprint'] == target['source_fingerprint']
+    checks.append('DELETE/key reuse resets a failed slot and rejects the old incarnation report')
+    sql("SELECT qdrant.drop_index('failure_docs')")
+    sql('DROP TABLE failure_docs')

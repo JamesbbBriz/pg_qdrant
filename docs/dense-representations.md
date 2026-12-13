@@ -8,8 +8,9 @@ there is no second document-writing API.
 
 This is partial V01 and P1-MODEL integration. [Learned sparse](sparse-representations.md)
 has a separate declared vocabulary and IDF contract. Token vectors,
-visual models, changing an existing generation's schema, model-job failure
-reporting and online model migration remain open acceptance requirements.
+visual models, changing an existing generation's schema, model-job scheduling,
+automatic retry/backoff policy and online model migration remain open acceptance
+requirements. Per-version encoder failure reporting is implemented (see below).
 Neither model quality nor release support is implied by the synthetic fixture.
 
 ```sql
@@ -80,6 +81,42 @@ and flush receipts both check source contract version 8; mismatched builds fail
 closed. This development SQL requires a fresh installation; no upgrade script
 from earlier 0.0.1 development catalogs is claimed.
 
+## Encoder failure reporting
+
+An encoder that cannot produce output for one request reports it instead of
+writing a vector:
+
+```sql
+SELECT qdrant.report_encoding_failure('articles','dense',
+ '<key from encoding_inputs>'::jsonb,'<incarnation>'::uuid,'<source_fingerprint>',
+ 'model timeout');
+SELECT qdrant.retry_encoding_failures('articles','dense'); -- owner only
+```
+
+Reporting uses the same admission as `encoding_inputs` (owner domain, source,
+indexed and payload column SELECT, and UPDATE on every declared output column);
+other roles receive 42501. The reason must be 1–1024 bytes (else 22023). The
+report applies only while the typed key, incarnation and source fingerprint are
+still current, the live row text still hashes to that fingerprint, and the slot
+is not ready; otherwise it raises 55000, like a late output. It marks only that
+slot `failed` with the reason and a timestamp. No outbox event is written,
+because a non-ready slot already has no native vector.
+
+`encoding_inputs` omits failed slots, so a job does not repeatedly receive an
+input it already rejected. A failure survives recaptures of the same version,
+such as a payload-only update. New text, DELETE/key reuse or a valid output
+UPDATE for that version replaces it. `retry_encoding_failures` (index owner
+domain only) resets the current-version failed slots of one representation to
+`stale`, returns the reset count, and makes them reappear in `encoding_inputs`.
+`index_status(...)->'representations'->slot` reports the `failed` count and
+`last_failure` (key, incarnation, source fingerprint, reason, timestamp of the
+most recent failed live row), or null. Like missing or stale rows, failed rows
+keep semantic and hybrid admission failing closed with 55000.
+
+This contract does not schedule or run model jobs, classify transient and
+permanent errors, retry automatically or keep a failure history. Only the latest
+reason per source row and slot is retained, and a reset clears it.
+
 Semantic search currently requires its selected representation to be ready for
 every live captured source row. Missing/stale/failed rows cause 55000; there is no
 silent text fallback or partial-vector coverage. Query vectors must name exactly
@@ -99,7 +136,12 @@ register the index again; expect encoding inputs to require fresh incarnations.
 `verify_models.py`, invoked by the installed `verify_p1.py` suite, checks actual
 semantic ranking, stale-slot removal in native candidates, late outputs, named
 slot independence, delete/key reuse, rollback, permissions and model/schema
-validation. The same suite verifies model replay across four native crash
-cuts and PostgreSQL immediate-stop recovery. Full P1/P2 acceptance remains open.
+validation. It also checks encoder failure reports: status counts and reason,
+exclusion from encoding inputs, closed search admission, the reason bound,
+unauthorized report/retry, stale reports after text change and key reuse,
+owner retry and a valid output after failure. These failure checks have run
+only in the development container (`dev.py run models`), not in full local CI.
+The same suite verifies model replay across four native crash cuts and
+PostgreSQL immediate-stop recovery. Full P1/P2 acceptance remains open.
 The additional cut aborts after deleting the old point but before its replacement
 upsert, proving that a partial named-vector replacement cannot produce an ACK.
