@@ -48,8 +48,8 @@ SELECT * FROM qdrant.search('articles','example','precision',10,
 `maxsim` performs exact native nearest search over live named token vectors,
 subject to the work bound. `precision` recalls bounded BM25 candidates and
 performs exact native MaxSim within that candidate set. Supplying one dense,
-one learned sparse, or both adds bounded recall branches, fused using fixed
-Edge 0.8.0 RRF (k=2, equal weights) or DBSF before the outer MaxSim stage. Exactly
+one learned sparse, or both adds bounded recall branches, fused using the pinned
+Edge 0.9.0 RRF (k=2, equal weights, as source-reviewed at 0.8.0) or DBSF before the outer MaxSim stage. Exactly
 one token query and at most one query of each recall kind are admitted. A fusion option
 requires the additional branch. The candidate cap applies to each recall branch
 and the fused candidate set; it must be between top_k and 1000. A higher-scoring

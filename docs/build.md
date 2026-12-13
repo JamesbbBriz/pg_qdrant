@@ -11,11 +11,11 @@ distribution remain open; successful probes do not constitute a release.
 | Input | Selected value | Evidence boundary |
 | --- | --- | --- |
 | Rust | 1.99.0 | Measured local default; see compiler evidence and the required full regression below |
-| Qdrant Edge | 0.8.0 | Published archive checksum matches Cargo.lock; no declared crate features |
+| Qdrant Edge | 0.9.0 | Published archive checksum matches Cargo.lock; no declared crate features. Upgraded from 0.8.0 in `98526ce`; the recorded build/runtime checkpoints below used 0.8.0 |
 | pgrx / cargo-pgrx | 0.19.3 / 0.19.3 | Matching library and build tool; no substitution with a network client |
 | PostgreSQL | 17, headers/package 17.11 | Other PostgreSQL majors are outside the tested target |
 | pgrx features | `pg17`, `cshim` | Exactly one PostgreSQL major; unsafe fault injection is off by default |
-| Charabia | 0.9.9 in current lockfile | Upstream-owned transitive dependency; not a separate analyzer implementation |
+| Charabia | 0.10.0 in current lockfile (0.9.9 under Edge 0.8.0) | Upstream-owned transitive dependency; not a separate analyzer implementation |
 | CPU policy | Generic Rust target plus explicit conservative admission for upstream Haswell C code | [Shared runtime guard and generated-object audit](p0-cpu-baseline.md); broader CPUs are not claimed |
 | Container base | Digest-pinned Ubuntu 24.04 | Exact digest and selected native inputs in Dockerfile.p0 |
 
@@ -79,13 +79,15 @@ The [method/input/rebuild record](evidence/p0-method-input-rebuild-local.json)
 binds its exact source and all four PG compile profiles. CI7 separately passed
 23 tests at its earlier source; CI8 passes 27 ordinary engine tests at `57c58fc`,
 including the two CPU policy tests. Private OOM guard tests have their own count.
-The engine coverage includes read-only
+At those Edge 0.8.0 checkpoints the engine coverage included read-only
 loading and refresh with an explicitly test-supplied manifest, snapshot-manifest
 inspection, and update-only preview/no-write replay. Fixed Edge 0.8.0's
-update-only Store, Delete and empty bootstrap paths trigger unimplemented panics
-and are reported unavailable; the ordinary `EdgeShard` mutation path is separate.
-The bounded public-lifecycle test requires Linux `taskset`, verifies singleton
-CPU affinity before engine pools start, and uses only owned temporary fixtures.
+update-only Store, Delete and empty bootstrap paths triggered unimplemented panics
+and were reported unavailable; the ordinary `EdgeShard` mutation path is separate.
+The bounded public-lifecycle test required Linux `taskset`, verified singleton
+CPU affinity before engine pools started, and used only owned temporary fixtures.
+Edge 0.9.0 gates the read-only and update-only shard types behind an unpublished
+`serverless` feature, so that test was removed with the upgrade.
 These tests do not establish snapshot archive production/restoration or SQL
 source/authorization behavior. The [probe inventory](../crates/edge-probe/README.md)
 records the exact coverage.

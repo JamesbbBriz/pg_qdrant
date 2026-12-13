@@ -70,8 +70,8 @@
   },
   "observed_upstream_dependency": {
     "name": "charabia",
-    "requirement_in_edge_0_8_0": "0.9.9",
-    "resolved_version": "0.9.9",
+    "requirement_in_edge_0_9_0": "0.10.0",
+    "resolved_version": "0.10.0",
     "default_features": false,
     "features": [
       "greek",

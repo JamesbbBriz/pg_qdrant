@@ -1,4 +1,7 @@
-//! Bounded public-API runtime probes for Q04-Q08 and Q10 in Edge 0.8.0.
+//! Bounded public-API runtime probes for Q04-Q08 and Q10 in the pinned Edge
+//! 0.9.0. The assertions were derived from the 0.8.0 sources below; the 0.9.0
+//! upgrade changed only fixture storage-placement settings and the accepted
+//! formula error variants.
 //!
 //! These synthetic inputs test mathematical semantics and explicit filters,
 //! not PostgreSQL permissions, retrieval quality, or supported SQL interfaces.
@@ -6,7 +9,8 @@
 //! Expected values are calculated from six fixed two-dimensional Dot vectors.
 //! No private upstream module, model download, service, or new dependency is used.
 //!
-//! Fixed published source used to derive the assertions:
+//! Fixed published source used to derive the assertions (0.8.0, not re-reviewed
+//! for 0.9.0):
 //! - https://docs.rs/crate/qdrant-edge/0.8.0/source/src/segment/vector_storage/query/reco_query.rs
 //! - https://docs.rs/crate/qdrant-edge/0.8.0/source/src/segment/vector_storage/query/discover_query.rs
 //! - https://docs.rs/crate/qdrant-edge/0.8.0/source/src/segment/vector_storage/query/context_query.rs

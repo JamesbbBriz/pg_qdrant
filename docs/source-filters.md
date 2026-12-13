@@ -20,7 +20,8 @@ columns. `eq` takes the declared type without implicit casts. Keyword `prefix`
 matches the whole case-sensitive value, independently of token-prefix text
 matching. `is_null:true` matches an explicit null scalar. Null equality is
 rejected. Numeric `range` supports `gt`, `gte`, `lt` and `lte`, including combined
-bounds. Fixed Edge 0.8.0 exposes float range endpoints: integer endpoints must
+bounds. Edge exposes float range endpoints (source-reviewed at 0.8.0, not
+re-reviewed for the 0.9.0 pin): integer endpoints must
 lie in the exactly representable inclusive interval [-2^53, 2^53]. Equality
 retains the entire int64 domain; indexed integer row values remain int64.
 

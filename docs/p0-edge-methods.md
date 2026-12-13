@@ -8,6 +8,14 @@ Trait implementations reuse the eleven declarations; they are not counted as
 new methods. Auxiliary request/configuration builders and raw segment/storage
 interfaces remain in the wider [capability inventory](capabilities.md).
 
+Version note: this audit describes `0.8.0`. The current pin is `0.9.0`, which
+gates `ReadOnlyEdgeShard` and `UpdateOnlyEdgeShard` behind an unpublished
+`serverless` feature. The upgrade removed their compile bodies from the
+inventory, so the declaration counts and mapping below no longer describe the
+current compile inventory. The repeat-on-upgrade audit required below has not
+been recorded for 0.9.0; see the
+[upgrade notes](dependencies.md#edge-090-upgrade-2026-11-18).
+
 The [compile inventory](../crates/edge-probe/src/api_inventory.rs) contains
 concrete argument-bearing call bodies for 43 declarations. `refresh_with` has
 the explicit public-construction exclusion below. The

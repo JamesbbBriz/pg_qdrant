@@ -1,6 +1,6 @@
 # Development source-key feedback
 
-The managed helper connects pinned Edge 0.8.0 `FeedbackNaiveQuery` to the
+The managed helper connects pinned Edge 0.9.0 `FeedbackNaiveQuery` to the
 `explore` SQL class. A target and scored examples resolve current PostgreSQL
 source keys and one complete named dense BYOV slot. This is partial Q06 work;
 general representations, quality, full combinations, upgrades and release

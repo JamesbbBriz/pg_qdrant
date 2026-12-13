@@ -49,10 +49,11 @@ Three IDF policies are explicit:
 | --- | --- | --- |
 | `none` | Supplied model weights, unchanged | None |
 | `external` | Supplied weights already follow the declared external IDF revision | None |
-| `engine` | Supplied model weights; IDF revision must be `qdrant-edge:0.8.0` | Edge IDF at query time |
+| `engine` | Supplied model weights; IDF revision must be `qdrant-edge:0.9.0` | Edge IDF at query time |
 
-For `engine`, the adapter explicitly selects pinned Edge 0.8.0 live-corpus
-statistics with an empty corpus filter. N counts live points with that named
+For `engine`, the adapter explicitly selects pinned Edge 0.9.0 live-corpus
+statistics with an empty corpus filter. The N/df definitions and formula below
+were source-reviewed at 0.8.0 and have not been re-reviewed for 0.9.0. N counts live points with that named
 vector (including ready empty vectors); df counts their term postings.
 Query weights are multiplied by
 `ln(1 + (N - df + 0.5) / (df + 0.5))`. Default global posting counts retain deleted

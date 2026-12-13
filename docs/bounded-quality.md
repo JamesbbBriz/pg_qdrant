@@ -1,7 +1,8 @@
 # Bounded bilingual retrieval measurement
 
 This development baseline measures actual `qdrant.search` through PostgreSQL
-and embedded Edge 0.8.0. It is a deterministic reduced-corpus experiment, not
+and embedded Edge 0.8.0 (before the 0.9.0 upgrade; not re-measured with
+0.9.0). It is a deterministic reduced-corpus experiment, not
 the full upstream benchmark or a completed P2-QUALITY acceptance. BM25 queries
 need no model. The optional dense experiment below uses explicitly prepared
 local model inputs.

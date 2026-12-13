@@ -1,7 +1,7 @@
 # Development score Formula
 
 An optional `formula` object in `qdrant.search`, `explain_search` and
-`search_page` wraps the entire preceding search stage in a native Edge 0.8.0
+`search_page` wraps the entire preceding search stage in a native Edge 0.9.0
 prefetch. Formula scores and sorts those authorized, bounded candidates:
 
 ```sql

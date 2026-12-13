@@ -1,4 +1,4 @@
-//! Dynamic schema probes against the published Edge 0.8.0 public API.
+//! Dynamic schema probes against the published Edge 0.9.0 public API.
 //! Three synthetic rows, two search threads and a 64 KiB WAL keep the fixture
 //! bounded. Tenant predicates are engine inputs, not PostgreSQL authorization.
 //! Explicit flush/reopen is not unflushed-WAL or cross-version recovery proof.

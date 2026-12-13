@@ -32,7 +32,8 @@ algorithm orders groups by the best hit and fills groups with additional
 requests. Grouping ordinary truncated search results is insufficient: native
 group discovery can reach a lower-scored group beyond a dominant top-k.
 
-The adapter preserves the fixed 0.8.0 discovery and fill budgets: at most five
+The adapter preserves the discovery and fill budgets source-reviewed in Edge
+0.8.0 (not re-reviewed for the 0.9.0 pin): at most five
 requests of each kind. `groups_complete=false` makes that bounded coverage
 explicit. `exact_scores=true` describes scoring of returned hits; it does not
 promise every possible group, global exact group top-k, or total group counts.

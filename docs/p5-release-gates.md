@@ -47,7 +47,7 @@ Mandatory P1–P5 acceptance spans:
 ## Release candidate attestation (fail closed)
 
 Run only on a **provisioned, disposable build/release runner** where all
-required PG17, Rust 1.96, pgrx 0.19.3, Qdrant Edge 0.8.0 and native system
+required PG17, Rust 1.99.0, pgrx/cargo-pgrx 0.19.3, Qdrant Edge 0.9.0 and native system
 dependencies are available. Protect secrets; never put them in evidence files.
 
 ```bash

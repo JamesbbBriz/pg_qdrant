@@ -1,8 +1,15 @@
 # Published Edge API feasibility probe
 
-This crate depends directly on the published `qdrant-edge =0.8.0` package.
+This crate depends directly on the published `qdrant-edge =0.9.0` package.
 It is not a PostgreSQL extension or an installable search product. It contains
 synthetic engine tests and exhaustive Rust enum matches for upgrade review.
+
+Version note: the pin moved from `0.8.0` to `0.9.0` in commit `98526ce`, which
+adapted the probe code to the 0.9.0 API (see the
+[upgrade notes](../../docs/dependencies.md#edge-090-upgrade-2026-11-18)). The
+recorded results, source citations and source-derived findings below were
+produced against `0.8.0` unless a passage says otherwise. They have not been
+re-audited on 0.9.0, and `docs/evidence/` records no 0.9.0 probe run yet.
 
 ## Run
 
@@ -32,7 +39,8 @@ test separately.
 
 ### Recorded engine verification
 
-On 2026-10-08, with Rust 1.96.0 on Linux x86_64 and the repository lockfile:
+On 2026-10-08, with Rust 1.96.0 on Linux x86_64 and the repository lockfile
+(then pinning Edge 0.8.0; every row below predates the 0.9.0 upgrade):
 
 | Command | Observed result |
 | --- | --- |
@@ -357,6 +365,9 @@ The reviewed archive is
 with SHA-256
 `0b8072302c87506a34bffec9bc16dbdcd36df8ab1321406b6e141530348c7e54`.
 Source findings refer to this archive, not Qdrant Server documentation.
+This is the previous pin. The current `0.9.0` pin has not been re-reviewed
+against this table; the API differences found during the upgrade are recorded in
+the [dependency upgrade notes](../../docs/dependencies.md#edge-090-upgrade-2026-11-18).
 
 | Published source | Finding |
 | --- | --- |
@@ -421,7 +432,8 @@ variants or combinations.
 
 The following fixed-version gaps remain in addition to the runtime limits above.
 Source paths are relative to the published
-[`qdrant-edge 0.8.0` archive](https://docs.rs/crate/qdrant-edge/0.8.0/source/).
+[`qdrant-edge 0.8.0` archive](https://docs.rs/crate/qdrant-edge/0.8.0/source/)
+(the previous pin; this gap list has not been re-audited on 0.9.0).
 Owners refer to the existing [work ledger](../../docs/work-items.json); the
 complete [54-capability contract](../../docs/capabilities.md) remains unchanged.
 The table distinguishes selected runtime cases from compile-only call bodies

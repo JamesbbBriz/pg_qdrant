@@ -3,7 +3,10 @@
 Status: **accepted source-derived constraints; integration design proposed and unimplemented**.
 Scope: published `qdrant-edge =0.8.0`, primarily L04 and L05, with dependencies
 on L01–L03, L06–L07 and L10–L12. This ADR does not complete P0 or change any
-capability's release-support status.
+capability's release-support status. The current pin is `=0.9.0`; this source
+audit was performed on 0.8.0 and has not been repeated on 0.9.0. The recorded
+0.9.0 upgrade differences are in the
+[dependency upgrade notes](../dependencies.md#edge-090-upgrade-2026-11-18).
 
 ## Evidence and context
 

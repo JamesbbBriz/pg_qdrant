@@ -18,8 +18,11 @@ remain required work. This decision does not pass P4-LEXICAL or P4-DUAL.
 
 ## Alternatives
 
-Edge `0.8.0` remains the persistent retrieval and local BM25 engine. Its reviewed
-public API does not supply fuzzy/slop primitives. Extension-owned Boolean
+Edge (pinned `0.9.0`, upgraded from `0.8.0`) remains the persistent retrieval
+and local BM25 engine. Its public API as reviewed at `0.8.0` does not supply
+fuzzy/slop primitives. The enum additions recorded for the 0.9.0 upgrade
+include `Match::Substring` but no fuzzy or slop variant; a full 0.9.0 source
+review has not been recorded. Extension-owned Boolean
 composition can fill simpler policy gaps but is not a replacement positional
 engine. A second persistent Tantivy index would require independent commit,
 visibility, replay and generation receipts; that work remains unimplemented.

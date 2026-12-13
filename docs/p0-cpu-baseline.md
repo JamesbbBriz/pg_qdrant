@@ -19,6 +19,12 @@ compiles both `cpp/quantization/sse.c` and `avx2.c` with
 SSE dispatch label does not constrain the C compiler to pre-AVX instructions.
 The local generated `sse.o` actually contains VEX vector instructions.
 
+This source review and the object audit above were performed on Edge 0.8.0.
+The [Edge 0.9.0 upgrade notes](dependencies.md#edge-090-upgrade-2026-11-18)
+record that its quantization build script still uses `-march=haswell` on
+non-MSVC targets. The generated-object audit has not been repeated for 0.9.0,
+and no 0.9.0 native report exists in `docs/evidence/`.
+
 [GCC 13.3's target documentation](https://gcc.gnu.org/onlinedocs/gcc-13.3.0/gcc/x86-Options.html)
 distinguishes processor targets from the psABI x86-64 levels. Inspection of the
 selected compiler's options also finds Haswell features beyond x86-64-v3.
@@ -28,7 +34,9 @@ The upstream crate, its native source and its compiler flags are unchanged.
 ## Shared admission contract
 
 The [CPU module](../crates/edge-probe/src/cpu.rs) defines baseline
-`edge-0.8.0-native-haswell-conservative-v1`. It requires x86_64 and the following
+`edge-0.9.0-native-haswell-conservative-v1` (renamed from
+`edge-0.8.0-native-haswell-conservative-v1` by the upgrade; the CI8 verification
+above used the 0.8.0 name and source). It requires x86_64 and the following
 usable features:
 
 | Detection | Required features |

@@ -2,7 +2,8 @@
 
 This crate is a feasibility experiment for PostgreSQL 17 on Linux x86_64. It
 directly links the sibling `pg-qdrant-edge-probe` library, which uses the exact
-published `qdrant-edge =0.8.0` crate. It does not implement an index catalog,
+published `qdrant-edge =0.9.0` crate (`=0.8.0` before commit `98526ce`; the CI
+and probe results cited below were recorded with 0.8.0). It does not implement an index catalog,
 source-table synchronization, a product search function, or a durable indexing
 service. The 54 product requirements remain in the capability registry as
 planned and not release-supported.
@@ -228,10 +229,12 @@ and upgrade safety remain separate product gates. The [OOM harness](../../docs/p
 fresh inspected fixed-limit containers and exact kernel victim attribution;
 its private selector is not part of the ordinary fault script or normal build.
 
-The sibling engine suite also verifies read-only loading/refresh using a
-test-supplied manifest and update-only preview/no-write branches. In fixed Edge
-0.8.0, update-only Store, Delete and empty bootstrap trigger unimplemented
-panics and remain unavailable. Those experiments do not provide a replacement
+With Edge 0.8.0, the sibling engine suite also verified read-only loading/refresh
+using a test-supplied manifest and update-only preview/no-write branches. In fixed Edge
+0.8.0, update-only Store, Delete and empty bootstrap triggered unimplemented
+panics and were unavailable. Edge 0.9.0 gates the read-only and update-only
+shard types behind an unpublished `serverless` feature, so that probe was
+removed with the upgrade. Those experiments do not provide a replacement
 for the ordinary EdgeShard mutation path, a snapshot restore mechanism, or a
 PostgreSQL committed-change ACK contract.
 

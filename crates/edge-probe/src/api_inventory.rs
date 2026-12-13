@@ -1,4 +1,4 @@
-//! Compile sentinels for explicitly enumerated public Edge 0.8.0 types.
+//! Compile sentinels for explicitly enumerated public Edge 0.9.0 types.
 //!
 //! The enum matches deliberately have no wildcard arms: additions to those
 //! enums require a mapping decision. This does not enumerate every public

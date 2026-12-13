@@ -15,9 +15,10 @@ SELECT qdrant.search_matrix('articles', 'dense', 10, 5,
 
 Native Edge first randomly samples matching points carrying the named vector.
 It then finds each sample's neighbors **within that sampled set**. The API
-does not search every corpus point for each sample's neighbors. Native 0.8.0
-returns an empty matrix when fewer than two points are sampled, including
-when `sample_size=1`. Sampling is nondeterministic. Distances retain native
+does not search every corpus point for each sample's neighbors. Native Edge
+0.8.0 returned an empty matrix when fewer than two points are sampled, including
+when `sample_size=1`; this was not re-checked for the 0.9.0 pin. Sampling is
+nondeterministic. Distances retain native
 model scoring conventions; scores from different models are not combined.
 
 `samples` contains typed PostgreSQL source keys. Each `rows` entry contains a

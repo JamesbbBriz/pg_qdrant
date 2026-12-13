@@ -1,6 +1,6 @@
 # Development source-example recommendations
 
-The managed-helper build connects the pinned Edge 0.8.0 dense recommendation
+The managed-helper build connects the pinned Edge 0.9.0 dense recommendation
 primitives to `qdrant.search`, `explain_search` and bounded `search_page` through
 `mode='explore'`. This is partial Q04 integration in the registered owner
 domain. It does not complete P4-EXPLORE or establish recommendation quality,

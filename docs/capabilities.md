@@ -2,7 +2,7 @@
 
 Status: formal product scope with the selected P0 feasibility baseline verified. The [P0 decision](evidence/p0-feasibility.json) accepts an implementation route; it does not complete these capability contracts. This document maps the intended embedded retrieval surface to dependencies, extension work, and acceptance conditions. The managed-helper development build now provides a restricted installed source-table capture, durable consumer and single-field BM25 SQL path, described in [the integration status](p1-integration.md). No capability is release-supported; the complete contracts below remain open.
 
-Baseline: [dependency versions and upgrade policy](dependencies.md). Public API/source inspection refers to Qdrant Edge `0.8.0`; rolling Qdrant Server documentation is supplementary, not a replacement for that version's embedded API.
+Baseline: [dependency versions and upgrade policy](dependencies.md). The current pin is Qdrant Edge `0.9.0`. The public API/source inspection behind this contract, including the pinned docs.rs links below, was performed against Edge `0.8.0` and has not been repeated in full for `0.9.0`; the 0.9.0 API and behavior differences found during the upgrade are recorded in the [upgrade notes](dependencies.md#edge-090-upgrade-2026-11-18) and the [lifecycle note](#lifecycle-and-postgresql-integration) below. Rolling Qdrant Server documentation is supplementary, not a replacement for the pinned version's embedded API.
 
 ## Coverage and evidence rules
 

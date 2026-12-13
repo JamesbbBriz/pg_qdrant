@@ -1,6 +1,6 @@
 # Development source-key MMR
 
-The `explore` class connects pinned Edge 0.8.0 MMR to one complete named dense
+The `explore` class connects pinned Edge 0.9.0 MMR to one complete named dense
 BYOV representation. A current PostgreSQL source key supplies the target:
 
 ```sql

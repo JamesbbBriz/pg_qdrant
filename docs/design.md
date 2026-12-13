@@ -44,7 +44,7 @@ Typo tolerance, synonyms, query syntax, proximity, highlighting, and autocomplet
 
 ## Dependencies and upstream upgrades
 
-The implementation depends directly on the published `qdrant-edge` Rust crate for retrieval and local BM25, and on `pgrx` for PostgreSQL integration. Edge `0.8.0`, pgrx/cargo-pgrx `0.19.3`, and Rust `1.96.0` have a locked dependency graph and recorded combined Linux/PostgreSQL 17.11 build and diagnostic runtime evidence. The [version baseline](dependency-baseline.json) and [P0 report](p0-report.md) distinguish the verified current P0 build, retained historical results, and unsupported product/release claims.
+The implementation depends directly on the published `qdrant-edge` Rust crate for retrieval and local BM25, and on `pgrx` for PostgreSQL integration. The current pins are Edge `0.9.0`, pgrx/cargo-pgrx `0.19.3`, and Rust `1.99.0`, with a locked dependency graph. The recorded combined Linux/PostgreSQL 17.11 build and diagnostic runtime evidence was produced with Edge `0.8.0` and Rust `1.96.0`; no equivalent record for the Edge `0.9.0` pin exists yet. The [version baseline](dependency-baseline.json) and [P0 report](p0-report.md) distinguish the verified current P0 build, retained historical results, and unsupported product/release claims.
 
 Optional model serving uses Rust adapters for [FastEmbed](https://github.com/Anush008/fastembed-rs) and [ONNX Runtime](https://onnxruntime.ai/). These are not required for local BM25 or BYOV retrieval. Their exact versions, native libraries, execution providers, and combined dependency graph must be pinned and validated before a model-enabled package is supported. Model weights and tokenizers have their own licenses and version contracts.
 

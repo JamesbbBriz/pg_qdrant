@@ -256,7 +256,7 @@
         ]
       },
       "upstream": {
-        "engine_version_candidate": "0.8.0",
+        "engine_version_candidate": "0.9.0",
         "mapping": "`EdgeBm25`, named sparse vector with declared IDF policy",
         "support_status": "public primitive candidate; fixed-release call and runtime evidence required"
       },
@@ -410,7 +410,7 @@
         ]
       },
       "upstream": {
-        "engine_version_candidate": "0.8.0",
+        "engine_version_candidate": "0.9.0",
         "mapping": "Supplied SPLADE/other sparse model vectors",
         "support_status": "public primitive candidate; fixed-release call and runtime evidence required"
       },
@@ -528,7 +528,7 @@
         ]
       },
       "upstream": {
-        "engine_version_candidate": "0.8.0",
+        "engine_version_candidate": "0.9.0",
         "mapping": "Model-supplied representation, distinct contract",
         "support_status": "public primitive candidate; fixed-release call and runtime evidence required"
       },
@@ -678,7 +678,7 @@
         ]
       },
       "upstream": {
-        "engine_version_candidate": "0.8.0",
+        "engine_version_candidate": "0.9.0",
         "mapping": "Edge BM25 configuration and text-index parameters",
         "support_status": "public primitive candidate; fixed-release call and runtime evidence required"
       },
@@ -838,7 +838,7 @@
         ]
       },
       "upstream": {
-        "engine_version_candidate": "0.8.0",
+        "engine_version_candidate": "0.9.0",
         "mapping": "Configured multilingual path and upstream build features",
         "support_status": "public primitive candidate; fixed-release call and runtime evidence required"
       },
@@ -998,7 +998,7 @@
         ]
       },
       "upstream": {
-        "engine_version_candidate": "0.8.0",
+        "engine_version_candidate": "0.9.0",
         "mapping": "`Match::Text` / `TextAny`",
         "support_status": "public primitive candidate; fixed-release call and runtime evidence required"
       },
@@ -1158,7 +1158,7 @@
         ]
       },
       "upstream": {
-        "engine_version_candidate": "0.8.0",
+        "engine_version_candidate": "0.9.0",
         "mapping": "`Filter` and controlled compiler",
         "support_status": "public primitive candidate; fixed-release call and runtime evidence required"
       },
@@ -1343,7 +1343,7 @@
         ]
       },
       "upstream": {
-        "engine_version_candidate": "0.8.0",
+        "engine_version_candidate": "0.9.0",
         "mapping": "`Match::Phrase`, phrase-enabled text index",
         "support_status": "public primitive candidate; fixed-release call and runtime evidence required"
       },
@@ -1503,7 +1503,7 @@
         ]
       },
       "upstream": {
-        "engine_version_candidate": "0.8.0",
+        "engine_version_candidate": "0.9.0",
         "mapping": "Prefix tokenizer, distinct input-processing rules",
         "support_status": "public primitive candidate; fixed-release call and runtime evidence required"
       },
@@ -1663,7 +1663,7 @@
         ]
       },
       "upstream": {
-        "engine_version_candidate": "0.8.0",
+        "engine_version_candidate": "0.9.0",
         "mapping": "Keyword `Match::Value`",
         "support_status": "public primitive candidate; fixed-release call and runtime evidence required"
       },
@@ -1823,7 +1823,7 @@
         ]
       },
       "upstream": {
-        "engine_version_candidate": "0.8.0",
+        "engine_version_candidate": "0.9.0",
         "mapping": "`Match::Prefix`, prefix-enabled keyword index",
         "support_status": "public primitive candidate; fixed-release call and runtime evidence required"
       },
@@ -1942,7 +1942,7 @@
         ]
       },
       "upstream": {
-        "engine_version_candidate": "0.8.0",
+        "engine_version_candidate": "0.9.0",
         "mapping": "Named field representations and declared score policy",
         "support_status": "public primitive candidate; fixed-release call and runtime evidence required"
       },
@@ -2079,7 +2079,7 @@
         ]
       },
       "upstream": {
-        "engine_version_candidate": "0.8.0",
+        "engine_version_candidate": "0.9.0",
         "mapping": "Lexical adapter; Tantivy fuzzy primitives candidate",
         "support_status": "product requirement; no native Edge implementation assumed"
       },
@@ -2230,7 +2230,7 @@
         ]
       },
       "upstream": {
-        "engine_version_candidate": "0.8.0",
+        "engine_version_candidate": "0.9.0",
         "mapping": "Position-aware lexical adapter; Tantivy candidate",
         "support_status": "product requirement; no native Edge implementation assumed"
       },
@@ -2381,7 +2381,7 @@
         ]
       },
       "upstream": {
-        "engine_version_candidate": "0.8.0",
+        "engine_version_candidate": "0.9.0",
         "mapping": "Query compiler; parser-library decision",
         "support_status": "product requirement; no native Edge implementation assumed"
       },
@@ -2519,7 +2519,7 @@
         ]
       },
       "upstream": {
-        "engine_version_candidate": "0.8.0",
+        "engine_version_candidate": "0.9.0",
         "mapping": "Versioned dictionary/query policy",
         "support_status": "product requirement; no native Edge implementation assumed"
       },
@@ -2671,7 +2671,7 @@
         ]
       },
       "upstream": {
-        "engine_version_candidate": "0.8.0",
+        "engine_version_candidate": "0.9.0",
         "mapping": "Source-aware analyzer/result layer; Tantivy snippet candidate",
         "support_status": "product requirement; no native Edge implementation assumed"
       },
@@ -2817,7 +2817,7 @@
         ]
       },
       "upstream": {
-        "engine_version_candidate": "0.8.0",
+        "engine_version_candidate": "0.9.0",
         "mapping": "Instant query plan and suggestion policy",
         "support_status": "product requirement; no native Edge implementation assumed"
       },
@@ -2957,7 +2957,7 @@
         ]
       },
       "upstream": {
-        "engine_version_candidate": "0.8.0",
+        "engine_version_candidate": "0.9.0",
         "mapping": "Statistics planner with explicit match domain",
         "support_status": "product requirement; no native Edge implementation assumed"
       },
@@ -3106,7 +3106,7 @@
         ]
       },
       "upstream": {
-        "engine_version_candidate": "0.8.0",
+        "engine_version_candidate": "0.9.0",
         "mapping": "Product query/ranking policy",
         "support_status": "product requirement; no native Edge implementation assumed"
       },
@@ -3278,7 +3278,7 @@
         ]
       },
       "upstream": {
-        "engine_version_candidate": "0.8.0",
+        "engine_version_candidate": "0.9.0",
         "mapping": "Edge vector schema",
         "support_status": "public primitive candidate; fixed-release call and runtime evidence required"
       },
@@ -3471,7 +3471,7 @@
         ]
       },
       "upstream": {
-        "engine_version_candidate": "0.8.0",
+        "engine_version_candidate": "0.9.0",
         "mapping": "Edge sparse schema",
         "support_status": "public primitive candidate; fixed-release call and runtime evidence required"
       },
@@ -3660,7 +3660,7 @@
         ]
       },
       "upstream": {
-        "engine_version_candidate": "0.8.0",
+        "engine_version_candidate": "0.9.0",
         "mapping": "Configured multi-vector comparator",
         "support_status": "public primitive candidate; fixed-release call and runtime evidence required"
       },
@@ -3808,7 +3808,7 @@
         ]
       },
       "upstream": {
-        "engine_version_candidate": "0.8.0",
+        "engine_version_candidate": "0.9.0",
         "mapping": "Edge scalar/product/binary/Turbo configurations",
         "support_status": "public primitive candidate; fixed-release call and runtime evidence required"
       },
@@ -3938,7 +3938,7 @@
         ]
       },
       "upstream": {
-        "engine_version_candidate": "0.8.0",
+        "engine_version_candidate": "0.9.0",
         "mapping": "Edge storage parameters",
         "support_status": "public primitive candidate; fixed-release call and runtime evidence required"
       },
@@ -4055,7 +4055,7 @@
         ]
       },
       "upstream": {
-        "engine_version_candidate": "0.8.0",
+        "engine_version_candidate": "0.9.0",
         "mapping": "Compatible model contract plus query plan",
         "support_status": "public primitive candidate; fixed-release call and runtime evidence required"
       },
@@ -4168,7 +4168,7 @@
         ]
       },
       "upstream": {
-        "engine_version_candidate": "0.8.0",
+        "engine_version_candidate": "0.9.0",
         "mapping": "Compatible supplied model outputs",
         "support_status": "public primitive candidate; fixed-release call and runtime evidence required"
       },
@@ -4294,7 +4294,7 @@
         ]
       },
       "upstream": {
-        "engine_version_candidate": "0.8.0",
+        "engine_version_candidate": "0.9.0",
         "mapping": "Input-type audit gate",
         "support_status": "input-type audit required; binary quantization does not establish native bit-vector input"
       },
@@ -4452,7 +4452,7 @@
         ]
       },
       "upstream": {
-        "engine_version_candidate": "0.8.0",
+        "engine_version_candidate": "0.9.0",
         "mapping": "Edge vector query and search parameters",
         "support_status": "public primitive candidate; fixed-release call and runtime evidence required"
       },
@@ -4601,7 +4601,7 @@
         ]
       },
       "upstream": {
-        "engine_version_candidate": "0.8.0",
+        "engine_version_candidate": "0.9.0",
         "mapping": "Edge `QueryRequest` / `Prefetch`",
         "support_status": "public primitive candidate; fixed-release call and runtime evidence required"
       },
@@ -4778,7 +4778,7 @@
         ]
       },
       "upstream": {
-        "engine_version_candidate": "0.8.0",
+        "engine_version_candidate": "0.9.0",
         "mapping": "Edge `Fusion`",
         "support_status": "public primitive candidate; fixed-release call and runtime evidence required"
       },
@@ -4929,7 +4929,7 @@
         ]
       },
       "upstream": {
-        "engine_version_candidate": "0.8.0",
+        "engine_version_candidate": "0.9.0",
         "mapping": "Edge query variants",
         "support_status": "public primitive candidate; fixed-release call and runtime evidence required"
       },
@@ -5070,7 +5070,7 @@
         ]
       },
       "upstream": {
-        "engine_version_candidate": "0.8.0",
+        "engine_version_candidate": "0.9.0",
         "mapping": "Edge query variants",
         "support_status": "public primitive candidate; fixed-release call and runtime evidence required"
       },
@@ -5214,7 +5214,7 @@
         ]
       },
       "upstream": {
-        "engine_version_candidate": "0.8.0",
+        "engine_version_candidate": "0.9.0",
         "mapping": "Edge feedback query",
         "support_status": "public primitive candidate; fixed-release call and runtime evidence required"
       },
@@ -5356,7 +5356,7 @@
         ]
       },
       "upstream": {
-        "engine_version_candidate": "0.8.0",
+        "engine_version_candidate": "0.9.0",
         "mapping": "Edge MMR",
         "support_status": "public primitive candidate; fixed-release call and runtime evidence required"
       },
@@ -5500,7 +5500,7 @@
         ]
       },
       "upstream": {
-        "engine_version_candidate": "0.8.0",
+        "engine_version_candidate": "0.9.0",
         "mapping": "Edge formula/configuration adapter",
         "support_status": "public primitive candidate; fixed-release call and runtime evidence required"
       },
@@ -5646,7 +5646,7 @@
         ]
       },
       "upstream": {
-        "engine_version_candidate": "0.8.0",
+        "engine_version_candidate": "0.9.0",
         "mapping": "`EdgeShardRead::query_groups`",
         "support_status": "public primitive candidate; fixed-release call and runtime evidence required"
       },
@@ -5796,7 +5796,7 @@
         ]
       },
       "upstream": {
-        "engine_version_candidate": "0.8.0",
+        "engine_version_candidate": "0.9.0",
         "mapping": "Edge read/query APIs",
         "support_status": "public primitive candidate; fixed-release call and runtime evidence required"
       },
@@ -5933,7 +5933,7 @@
         ]
       },
       "upstream": {
-        "engine_version_candidate": "0.8.0",
+        "engine_version_candidate": "0.9.0",
         "mapping": "Edge read APIs",
         "support_status": "public primitive candidate; fixed-release call and runtime evidence required"
       },
@@ -6125,7 +6125,7 @@
         ]
       },
       "upstream": {
-        "engine_version_candidate": "0.8.0",
+        "engine_version_candidate": "0.9.0",
         "mapping": "Edge field-index schema and conditions",
         "support_status": "public primitive candidate; fixed-release call and runtime evidence required"
       },
@@ -6254,7 +6254,7 @@
         ]
       },
       "upstream": {
-        "engine_version_candidate": "0.8.0",
+        "engine_version_candidate": "0.9.0",
         "mapping": "Edge search/index configuration",
         "support_status": "public primitive candidate; fixed-release call and runtime evidence required"
       },
@@ -6397,7 +6397,7 @@
         ]
       },
       "upstream": {
-        "engine_version_candidate": "0.8.0",
+        "engine_version_candidate": "0.9.0",
         "mapping": "Edge sparse/vector-name operations",
         "support_status": "public primitive candidate; fixed-release call and runtime evidence required"
       },
@@ -6725,7 +6725,7 @@
         ]
       },
       "upstream": {
-        "engine_version_candidate": "0.8.0",
+        "engine_version_candidate": "0.9.0",
         "mapping": "Edge adapter and owner process",
         "support_status": "PostgreSQL integration owned by project; published Edge operations only where mapped"
       },
@@ -6890,7 +6890,7 @@
         ]
       },
       "upstream": {
-        "engine_version_candidate": "0.8.0",
+        "engine_version_candidate": "0.9.0",
         "mapping": "Engine adapter",
         "support_status": "PostgreSQL integration owned by project; published Edge operations only where mapped"
       },
@@ -7022,7 +7022,7 @@
         ]
       },
       "upstream": {
-        "engine_version_candidate": "0.8.0",
+        "engine_version_candidate": "0.9.0",
         "mapping": "Maintenance scheduler",
         "support_status": "PostgreSQL integration owned by project; published Edge operations only where mapped"
       },
@@ -7251,7 +7251,7 @@
         ]
       },
       "upstream": {
-        "engine_version_candidate": "0.8.0",
+        "engine_version_candidate": "0.9.0",
         "mapping": "Engine adapter capability audit",
         "support_status": "PostgreSQL integration owned by project; published Edge operations only where mapped"
       },
@@ -7432,7 +7432,7 @@
         ]
       },
       "upstream": {
-        "engine_version_candidate": "0.8.0",
+        "engine_version_candidate": "0.9.0",
         "mapping": "PostgreSQL/source lifecycle",
         "support_status": "PostgreSQL integration owned by project; published Edge operations only where mapped"
       },
@@ -7552,7 +7552,7 @@
         ]
       },
       "upstream": {
-        "engine_version_candidate": "0.8.0",
+        "engine_version_candidate": "0.9.0",
         "mapping": "Model/source contract",
         "support_status": "PostgreSQL integration owned by project; published Edge operations only where mapped"
       },
@@ -7718,7 +7718,7 @@
         ]
       },
       "upstream": {
-        "engine_version_candidate": "0.8.0",
+        "engine_version_candidate": "0.9.0",
         "mapping": "Catalog/lifecycle",
         "support_status": "PostgreSQL integration owned by project; published Edge operations only where mapped"
       },
@@ -8028,7 +8028,7 @@
         ]
       },
       "upstream": {
-        "engine_version_candidate": "0.8.0",
+        "engine_version_candidate": "0.9.0",
         "mapping": "PostgreSQL adapter",
         "support_status": "PostgreSQL integration owned by project; published Edge operations only where mapped"
       },
@@ -8309,7 +8309,7 @@
         ]
       },
       "upstream": {
-        "engine_version_candidate": "0.8.0",
+        "engine_version_candidate": "0.9.0",
         "mapping": "PostgreSQL/query policy",
         "support_status": "PostgreSQL integration owned by project; published Edge operations only where mapped"
       },
@@ -8730,7 +8730,7 @@
         ]
       },
       "upstream": {
-        "engine_version_candidate": "0.8.0",
+        "engine_version_candidate": "0.9.0",
         "mapping": "Runtime/lifecycle",
         "support_status": "PostgreSQL integration owned by project; published Edge operations only where mapped"
       },
@@ -9008,7 +9008,7 @@
         ]
       },
       "upstream": {
-        "engine_version_candidate": "0.8.0",
+        "engine_version_candidate": "0.9.0",
         "mapping": "Build/lifecycle",
         "support_status": "PostgreSQL integration owned by project; published Edge operations only where mapped"
       },
@@ -9178,7 +9178,7 @@
         ]
       },
       "upstream": {
-        "engine_version_candidate": "0.8.0",
+        "engine_version_candidate": "0.9.0",
         "mapping": "Recovery contract",
         "support_status": "PostgreSQL integration owned by project; published Edge operations only where mapped"
       },

@@ -35,17 +35,17 @@ API and behavior differences that affect this project:
 - `EdgeShard` still exposes no cancellation token and no snapshot-create API, so native cancellation (W-L10) remains unavailable.
 - The engine-IDF contract revision string is now `qdrant-edge:0.9.0`.
 
-The Edge `0.8.0` registry archive was checked against the registry SHA-256 recorded in the baseline. Its manifest uses Rust edition 2024 and does not declare a package-level `rust-version`; this is not evidence that all dependency versions build on an arbitrary older compiler. [Published Edge manifest](https://docs.rs/crate/qdrant-edge/0.8.0/source/Cargo.toml), [registry record](https://crates.io/api/v1/crates/qdrant-edge/0.8.0).
+The Edge `0.8.0` registry archive was checked against the registry SHA-256 then recorded in the baseline; the baseline now records the `0.9.0` checksum, which `scripts/check_contracts.py` compares with Cargo.lock. The following manifest observation was made for `0.8.0` and has not been repeated for `0.9.0`. Its manifest uses Rust edition 2024 and does not declare a package-level `rust-version`; this is not evidence that all dependency versions build on an arbitrary older compiler. [Published Edge manifest](https://docs.rs/crate/qdrant-edge/0.8.0/source/Cargo.toml), [registry record](https://crates.io/api/v1/crates/qdrant-edge/0.8.0).
 
 pgrx and cargo-pgrx `0.19.3` registry records declare Rust `1.96` as the minimum. The build toolchain is pinned to Rust `1.99.0` after the [local compiler comparison](build-cache.md#measured-default); the workspace minimum remains `1.96`. Historical build records retain their original toolchain. [pgrx record](https://crates.io/api/v1/crates/pgrx/0.19.3), [cargo-pgrx record](https://crates.io/api/v1/crates/cargo-pgrx/0.19.3).
 
-Edge `0.8.0` requests Charabia `0.9.9` with selected multilingual features. The current Cargo.lock resolves that dependency to `0.9.9`; the upstream requirement alone would not establish the resolved version. Its multilingual tokenizer uses Charabia with additional engine processing, including a distinct Japanese path. Charabia is also used by Meilisearch; sharing a tokenizer does not provide Meilisearch's ranking, typo policies, or UI behavior. [Edge package source](https://docs.rs/crate/qdrant-edge/0.8.0/source/), [Charabia](https://github.com/meilisearch/charabia).
+Edge `0.9.0` requests Charabia `0.10.0` with selected multilingual features (Edge `0.8.0` requested `0.9.9`). The current Cargo.lock resolves that dependency to `0.10.0`; the upstream requirement alone would not establish the resolved version. In the reviewed `0.8.0` source, its multilingual tokenizer used Charabia with additional engine processing, including a distinct Japanese path; that review has not been repeated for `0.9.0`. Charabia is also used by Meilisearch; sharing a tokenizer does not provide Meilisearch's ranking, typo policies, or UI behavior. [Edge package source](https://docs.rs/crate/qdrant-edge/0.8.0/source/), [Charabia](https://github.com/meilisearch/charabia).
 
 If highlighting or a future Tantivy adapter needs a direct analyzer dependency, declare it explicitly and prove parity with the selected engine: normalization, stemming, stopwords, token boundaries, offsets, and field positions. Do not assume importing the same Charabia version reproduces the whole Edge analysis pipeline.
 
 ## P0 dependency deliverables
 
-The following define the finite P0 dependency/build scope. [CI8](evidence/p0-current-ci.json) and the [native evidence](evidence/p0-native-ci.json) verify the current diagnostic inputs at implementation `57c58fcee51efb0067f04b03ffb44e300f76ce72`, tree `8b1d6d863be52229f8b15b49ad0b58b96b28608f`, run [37743504259](https://github.com/JamesbbBriz/pg_qdrant/actions/runs/37743504259). Capability mapping includes explicit fixed-version exclusions; probe success does not make all 54 product requirements supported:
+The following define the finite P0 dependency/build scope. [CI8](evidence/p0-current-ci.json) and the [native evidence](evidence/p0-native-ci.json) verified the P0 diagnostic inputs (then Edge `0.8.0` and Rust `1.96.0`) at implementation `57c58fcee51efb0067f04b03ffb44e300f76ce72`, tree `8b1d6d863be52229f8b15b49ad0b58b96b28608f`, run [37743504259](https://github.com/JamesbbBriz/pg_qdrant/actions/runs/37743504259). Capability mapping includes explicit fixed-version exclusions; probe success does not make all 54 product requirements supported:
 
 - A real Cargo workspace with exact engine and PostgreSQL integration requirements.
 - The matching cargo-pgrx tool, exact Rust toolchain, explicit PG major feature, and package feature list.
@@ -58,7 +58,7 @@ The actual manifests use these exact dependency requirements, with the `cshim` f
 
 ```toml
 [dependencies]
-qdrant-edge = "=0.8.0"
+qdrant-edge = "=0.9.0"
 pgrx = { version = "=0.19.3", default-features = false, features = ["cshim"] }
 
 [features]

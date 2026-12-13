@@ -1,6 +1,6 @@
 # Development source-key discovery and context
 
-The managed-helper build adds pinned Edge 0.8.0 `DiscoverQuery` and
+The managed-helper build adds pinned Edge 0.9.0 `DiscoverQuery` and
 `ContextQuery` to the `explore` class. The registered owner domain, complete
 named dense slot, current source identities and model contract are shared with
 [source-example recommendations](source-recommendations.md). This is partial

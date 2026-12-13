@@ -33,7 +33,7 @@ The small vectors in the example describe an integration fixture rather than a
 recommended production model.
 
 `fusion` accepts `rrf` (default) or `dbsf` for hybrid recall and precision with a model recall branch. The pinned engine
-is `qdrant-edge =0.8.0`. Every branch executes an exact nearest query with a
+is `qdrant-edge =0.9.0` (the fusion semantics were source-reviewed at `0.8.0`). Every branch executes an exact nearest query with a
 candidate limit between `top_k` and 1000. The outer fused candidate list has the
 same limit; the source JOIN can return fewer than `top_k` if concurrent source
 changes invalidate candidates. There is no unbounded refill or exact whole-corpus
