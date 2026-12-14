@@ -12,18 +12,23 @@ Target: self-hosted PostgreSQL 17 on Linux x86_64 only. Real builds and tests ru
 
 Toolchain is pinned in `rust-toolchain.toml` (Rust 1.99.0). Always pass `--locked`. The workspace `default-members` is only `edge-probe`.
 
-**Inner dev loop (use this while implementing).** `scripts/dev.py` keeps one Linux container (`pgq-dev`) with incremental builds and cached target/registry volumes. Docker Desktop must be running.
+**Inner dev loop (use this while implementing).** `scripts/dev.py` automatically uses the dedicated E-drive WSL2 Ubuntu 24.04 distro (`pgq-dev`, native PG17 + Rust 1.99 + `lld`, zero Docker Desktop overhead) when present on Windows, with `--backend docker` as fallback.
 
 ```sh
-python scripts/dev.py up                    # once: build tools image, start container
-python scripts/dev.py run tokens fusion     # sync sources + build + run selected SQL groups
-python scripts/dev.py build --release       # optimized build (thin LTO, helper x86-64-v3)
-python scripts/dev.py test                  # all SQL groups (full verify_p1)
+python scripts/dev.py status                      # active backend, toolchain and memory
+python scripts/dev.py run --fast outbox models    # rsync + build + fast /dev/shm selective SQL
+python scripts/dev.py test --fast tokens fusion   # rsync + selective SQL without rebuilding Rust
+python scripts/dev.py build --ext-only            # rebuild extension/SQL only (skip helper)
+python scripts/dev.py build --helper-only         # rebuild helper only (skip pgrx)
+python scripts/dev.py build --release             # optimized build (thin LTO, helper x86-64-v3)
+python scripts/dev.py test                        # full verify_p1 (fsync=on on /tmp)
+python scripts/dev.py unit                        # check_contracts + all Linux scripts/tests
 python scripts/dev.py cargo test -p pg-qdrant-protocol
-python scripts/dev.py sh                    # shell inside the container
+python scripts/dev.py ci --profile static         # run local_ci.py via on-demand WSL docker-ce
+python scripts/dev.py sh                          # interactive Linux shell in /src
 ```
 
-SQL group names come from `FEATURE_MODULES` in `crates/pg_qdrant/tests/verify_p1.py`, plus `core`, `faults`, `fixtures`, `generations`, `restart`, `abandoned`, `retirements`, `logical_restore` and `physical_restore`. Prerequisite groups are added automatically. The uninstall/reinstall block only runs in a full run.
+SQL group names come from `FEATURE_MODULES` in `crates/pg_qdrant/tests/verify_p1.py`, plus `core`, `faults`, `fixtures`, `generations`, `restart`, `abandoned`, `retirements`, `logical_restore` and `physical_restore`. Prerequisite groups are added automatically. Selective runs without `core`/`faults`/`restart` skip the 110 MB `docs` fixture; `--fast` runs the disposable cluster on `/dev/shm` (dev-only, never used in CI). The uninstall/reinstall block only runs in a full run.
 
 ```sh
 # Standalone engine probe (no PostgreSQL needed)

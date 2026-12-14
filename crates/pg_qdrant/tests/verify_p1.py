@@ -58,16 +58,26 @@ def wait_session(name, event):
             return
         time.sleep(.01)
     raise AssertionError('session did not reach '+event)
+import pg_wire
+
+_PG_WIRE = None if os.environ.get('PGQ_FORCE_PSQL_SUBPROCESS') == '1' else pg_wire.PgWire()
+if _PG_WIRE is not None:
+    atexit.register(_PG_WIRE.close)
+
 def sql(query, ok=True):
-    p = subprocess.run(PSQL+['-c',query],text=True,capture_output=True,timeout=130)
-    if ok and p.returncode:
+    if _PG_WIRE is not None and not query.lstrip().startswith('\\'):
+        rc, out, err = _PG_WIRE.execute(query, timeout=130)
+    else:
+        p = subprocess.run(PSQL+['-c',query],text=True,capture_output=True,timeout=130)
+        rc, out, err = p.returncode, p.stdout, p.stderr
+    if ok and rc:
         diagnostic=subprocess.run(PSQL+['-c',"SELECT jsonb_agg(jsonb_build_object('pid',pid,'backend_type',backend_type,'state',state,'wait_type',wait_event_type,'wait',wait_event,'query',left(query,300),'blocked_by',pg_blocking_pids(pid))) FROM pg_stat_activity"],text=True,capture_output=True,timeout=5)
         processes=subprocess.run(['ps','-eLo','pid,tid,ppid,stat,wchan:24,comm'],text=True,capture_output=True,timeout=5)
-        raise AssertionError(query + '\n' + p.stderr+'\n'+diagnostic.stdout+'\n'+processes.stdout)
+        raise AssertionError(query + '\n' + err+'\n'+diagnostic.stdout+'\n'+processes.stdout)
     if not ok:
-        assert p.returncode, 'expected SQL error: ' + query
-        return p.stderr
-    return p.stdout.strip()
+        assert rc, 'expected SQL error: ' + query
+        return err
+    return out.strip()
 
 def ready(index='docs', timeout=60):
     end=time.monotonic()+timeout
@@ -87,7 +97,8 @@ def native_hits(q, index='docs'):
     return json.loads(sql('SELECT qdrant_internal.p1_search('+request+',30000)'))
 
 disposable=pathlib.Path(os.environ['PG_QDRANT_DISPOSABLE_DATA']).resolve()
-assert disposable.parent.parent==pathlib.Path('/tmp') and disposable.parent.name.startswith('pgq-p1-product.')
+allowed_roots = (pathlib.Path('/tmp'), pathlib.Path('/dev/shm')) if os.environ.get('PGQ_DEV_FAST') == '1' else (pathlib.Path('/tmp'),)
+assert disposable.parent.parent in allowed_roots and disposable.parent.name.startswith('pgq-p1-product.')
 assert pathlib.Path(sql('SHOW data_directory')).resolve()==disposable
 sql('CREATE EXTENSION pg_qdrant')
 faults=sql('SELECT (qdrant.build_info()->\'features\'->>\'p0_fault_injection\')::boolean')=='t'
@@ -101,21 +112,25 @@ assert capabilities['source_groups_available']
 assert capabilities['bounded_lexical_available']
 assert [item['id'] for item in capabilities['capabilities'] if item['sql_product_interface']]==['F01','F02','F04','F05','F06','F07','F08','F09','F10','F11','F13','F14','F15','F16','F17','F18','F19','V01','V02','V03','Q02','Q03','Q04','Q05','Q06','Q07','Q08','Q09','Q10','Q11','Q12']
 assert not any(item['release_supported'] for item in capabilities['capabilities'])
-if faults:
+NEED_DOCS = not ONLY or bool(ONLY & {'core', 'faults', 'restart'})
+if faults and NEED_DOCS:
     import verify_transport
     verify_transport.run(sql,ready,ticket_from,checks,crash_matrix)
-sql('CREATE TABLE docs(id bigint PRIMARY KEY, body text NOT NULL, ignored text)')
-sql("INSERT INTO docs SELECT n,'transaction recovery '||n,repeat('x',100000) FROM generate_series(1,1100)n")
-sql("SELECT qdrant.create_index('docs','docs','id','{\"text\":{\"fields\":[\"body\"]}}')")
-ready()
-idle_version=sql("SELECT xmax::text FROM qdrant_internal.consumer_state WHERE index_name='docs'")
-time.sleep(.2)
-assert sql("SELECT xmax::text FROM qdrant_internal.consumer_state WHERE index_name='docs'")==idle_version,'idle polling must not repeatedly lock the consumer tuple'
-assert sql("SELECT count(*) FROM qdrant_internal.source_state WHERE index_name='docs'")=='1100'
-assert hits('recovery')!='[]'
-checks += ['CREATE EXTENSION install','online backfill beyond 1000','real offline Edge BM25','narrow field capture','idle consumer does not rewrite tuple locks']
-import verify_dispatch
-verify_dispatch.run(sql,ready,checks)
+if NEED_DOCS:
+    sql('CREATE TABLE docs(id bigint PRIMARY KEY, body text NOT NULL, ignored text)')
+    sql("INSERT INTO docs SELECT n,'transaction recovery '||n,repeat('x',100000) FROM generate_series(1,1100)n")
+    sql("SELECT qdrant.create_index('docs','docs','id','{\"text\":{\"fields\":[\"body\"]}}')")
+    ready()
+    idle_version=sql("SELECT xmax::text FROM qdrant_internal.consumer_state WHERE index_name='docs'")
+    time.sleep(.2)
+    assert sql("SELECT xmax::text FROM qdrant_internal.consumer_state WHERE index_name='docs'")==idle_version,'idle polling must not repeatedly lock the consumer tuple'
+    assert sql("SELECT count(*) FROM qdrant_internal.source_state WHERE index_name='docs'")=='1100'
+    assert hits('recovery')!='[]'
+    checks += ['CREATE EXTENSION install','online backfill beyond 1000','real offline Edge BM25','narrow field capture','idle consumer does not rewrite tuple locks']
+    import verify_dispatch
+    verify_dispatch.run(sql,ready,checks)
+else:
+    checks += ['CREATE EXTENSION install']
 
 # Most feature groups exercise this writer role; create it for selective runs too.
 sql('CREATE ROLE pgq_writer')
@@ -487,6 +502,8 @@ if want('restart'):
     ticket=ticket_from(sql("BEGIN; UPDATE docs SET body='postgresrestart durable recovery' WHERE id=1; SELECT qdrant.track_changes('docs'); COMMIT"))
     data=pathlib.Path(os.environ['PG_QDRANT_DISPOSABLE_DATA'])
     bindir=subprocess.check_output(['pg_config','--bindir'],text=True).strip()
+    if _PG_WIRE is not None:
+        _PG_WIRE.close()
     subprocess.run([bindir+'/pg_ctl','-D',str(data),'-m','immediate','-w','stop'],check=True,capture_output=True,text=True)
     restart_log=pathlib.Path(os.environ.get('PG_QDRANT_ARTIFACT_DIR','/src/artifacts'))/'p1-product-restart.log'
     start=subprocess.run([bindir+'/pg_ctl','-D',str(data),'-l',str(restart_log),'-o',

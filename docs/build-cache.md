@@ -160,10 +160,10 @@ binaries. The current defaults raise throughput within the 9 GiB WSL budget:
 | Setting | Value |
 | --- | --- |
 | Dedicated builder `pg-qdrant-bounded-v2` | 8 CPUs, 7 GiB memory and swap |
-| `CARGO_BUILD_JOBS` (`PGQ_BUILD_JOBS`) | 8 |
+| `CARGO_BUILD_JOBS` (`PGQ_BUILD_JOBS`) | 4 (default; bounds peak rustc RSS within the 7 GiB builder) |
 | Shipped and CI binaries (`PGQ_PROFILE`) | `release`: `opt-level=3`, thin LTO, one codegen unit, unwind |
 | Helper CPU target (`PGQ_HELPER_CPU`) | `x86-64-v3`, in its own `target/helper` directory; the extension stays generic |
-| In-image test chain (`PGQ_RUN_TESTS`) | 1 in CI; 0 skips `cargo fmt/test` for image-only rebuilds |
+| In-image test chain (`PGQ_RUN_TESTS`) | `1` on `engine_base_image`; `delta` on `engine_fault_image` (fault-only unit tests); `0` on derived helper images that require the tested base/fault images |
 | Dev profile dependencies | `opt-level=2`, compiled once and cached |
 
 The builder rename invalidates the previous builder's cache, and the target

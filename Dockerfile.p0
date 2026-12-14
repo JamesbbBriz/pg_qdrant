@@ -74,7 +74,7 @@ ARG PGQ_PROFILE=release
 # both rustflag sets cached.
 ARG PGQ_HELPER_CPU=x86-64-v3
 ARG PGQ_RUN_TESTS=1
-ARG PGQ_BUILD_JOBS=8
+ARG PGQ_BUILD_JOBS=4
 ARG PGQ_TARGET_CACHE=pgq-rust-1.99-pg17-pgrx0.19.3-v2
 ENV RUSTFLAGS=-Cpanic=unwind CARGO_INCREMENTAL=0 CARGO_BUILD_JOBS=${PGQ_BUILD_JOBS} \
     PGQ_PROFILE_DIR=${PGQ_PROFILE}
@@ -98,7 +98,7 @@ RUN --mount=type=cache,id=${PGQ_TARGET_CACHE},target=/src/target,sharing=locked 
     && pgq_features=pg17 \
     && if [ "${P0_FAULTS}" = 1 ]; then \
          pgq_features="${pgq_features} p0-fault-injection"; \
-         if [ "${PGQ_RUN_TESTS}" = 1 ]; then \
+         if [ "${PGQ_RUN_TESTS}" = 1 ] || [ "${PGQ_RUN_TESTS}" = delta ]; then \
            cargo test --locked -p pg-qdrant-edge-probe \
              --features p0-fault-injection --lib oom_probe::tests; \
          fi; \

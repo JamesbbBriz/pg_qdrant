@@ -100,7 +100,7 @@
         "requires": [
           "engine_base_image"
         ],
-        "command": "python3 scripts/retry_snapshot_build.py docker build --label io.pg_qdrant.ci.image-run=${PGQ_RUN_ID} --file Dockerfile.p0 --build-arg PG_QDRANT_SOURCE_SHA=${PG_QDRANT_SOURCE_SHA} --build-arg P0_FAULTS=1 --tag pg-qdrant-p0-faults-${PGQ_RUN_ID} ."
+        "command": "python3 scripts/retry_snapshot_build.py docker build --label io.pg_qdrant.ci.image-run=${PGQ_RUN_ID} --file Dockerfile.p0 --build-arg PG_QDRANT_SOURCE_SHA=${PG_QDRANT_SOURCE_SHA} --build-arg P0_FAULTS=1 --build-arg PGQ_RUN_TESTS=delta --tag pg-qdrant-p0-faults-${PGQ_RUN_ID} ."
       },
       {
         "id": "engine_15",
@@ -122,7 +122,7 @@
         "requires": [
           "engine_base_image"
         ],
-        "command": "python3 scripts/retry_snapshot_build.py docker build --label io.pg_qdrant.ci.image-run=${PGQ_RUN_ID} --file Dockerfile.p0 --build-arg PG_QDRANT_SOURCE_SHA=${PG_QDRANT_SOURCE_SHA} --build-arg P0_HELPER=1 --tag pg-qdrant-p0-helper-normal-${PGQ_RUN_ID} ."
+        "command": "python3 scripts/retry_snapshot_build.py docker build --label io.pg_qdrant.ci.image-run=${PGQ_RUN_ID} --file Dockerfile.p0 --build-arg PG_QDRANT_SOURCE_SHA=${PG_QDRANT_SOURCE_SHA} --build-arg P0_HELPER=1 --build-arg PGQ_RUN_TESTS=0 --tag pg-qdrant-p0-helper-normal-${PGQ_RUN_ID} ."
       },
       {
         "id": "engine_18",
@@ -150,9 +150,10 @@
         "id": "engine_helper_fault_image",
         "name": "Build the explicit managed-helper fault comparison",
         "requires": [
-          "engine_base_image"
+          "engine_base_image",
+          "engine_fault_image"
         ],
-        "command": "python3 scripts/retry_snapshot_build.py docker build --label io.pg_qdrant.ci.image-run=${PGQ_RUN_ID} --file Dockerfile.p0 --build-arg PG_QDRANT_SOURCE_SHA=${PG_QDRANT_SOURCE_SHA} --build-arg P0_HELPER=1 --build-arg P0_FAULTS=1 --tag pg-qdrant-p0-helper-${PGQ_RUN_ID} ."
+        "command": "python3 scripts/retry_snapshot_build.py docker build --label io.pg_qdrant.ci.image-run=${PGQ_RUN_ID} --file Dockerfile.p0 --build-arg PG_QDRANT_SOURCE_SHA=${PG_QDRANT_SOURCE_SHA} --build-arg P0_HELPER=1 --build-arg P0_FAULTS=1 --build-arg PGQ_RUN_TESTS=0 --tag pg-qdrant-p0-helper-${PGQ_RUN_ID} ."
       },
       {
         "id": "engine_22",

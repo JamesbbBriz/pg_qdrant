@@ -7,6 +7,8 @@ mkdir -p "$pgq_artifacts"
 if [[ "${PG_QDRANT_P1_STORAGE_TEST:-0}" == 1 ]]; then
   pgq_cluster=/tmp/pgq-p1-product.storage
   [[ -d "$pgq_cluster/data/pg_qdrant_p0/db-5.indexes" && ! -e "$pgq_cluster/bootstrap" ]]
+elif [[ "${PGQ_DEV_FAST:-0}" == 1 && -d /dev/shm && -w /dev/shm ]]; then
+  pgq_cluster="$(mktemp -d /dev/shm/pgq-p1-product.XXXXXXXX)"
 else
   pgq_cluster="$(mktemp -d /tmp/pgq-p1-product.XXXXXXXX)"
 fi
@@ -39,8 +41,17 @@ if [[ "$pgq_init" != "$pgq_cluster/data" ]]; then
   # mount and copy the fresh cluster without replacing the mounted directory.
   cp -a -- "$pgq_init/." "$pgq_cluster/data/"
 fi
+pgq_pg_opts="-c listen_addresses='' -c unix_socket_directories='$pgq_cluster/socket' -c port=55434 -c fsync=on -c synchronous_commit=on"
+# Dev-only fast mode for non-crash selective runs; full runs, storage/crash
+# suites and all CI invocations always keep fsync=on and synchronous_commit=on.
+if [[ "${PGQ_DEV_FAST:-0}" == 1 && "${PG_QDRANT_P1_STORAGE_TEST:-0}" != 1 && -n "${PGQ_VERIFY_ONLY:-}" ]]; then
+  case ",${PGQ_VERIFY_ONLY}," in
+    *,faults,*|*,restart,*|*,physical_restore,*|*,logical_restore,*) ;;
+    *) pgq_pg_opts="-c listen_addresses='' -c unix_socket_directories='$pgq_cluster/socket' -c port=55434 -c fsync=off -c synchronous_commit=off -c full_page_writes=off" ;;
+  esac
+fi
 "$pgq_bin/pg_ctl" -D "$pgq_cluster/data" -l "$pgq_artifacts/p1-product-postgres.log" \
-  -o "-c listen_addresses='' -c unix_socket_directories='$pgq_cluster/socket' -c port=55434 -c fsync=on -c synchronous_commit=on" -w start
+  -o "$pgq_pg_opts" -w start
 export PGHOST="$pgq_cluster/socket" PGPORT=55434 PGDATABASE=postgres PGUSER="$(id -un)"
 export PG_QDRANT_DISPOSABLE_DATA="$pgq_cluster/data"
 if [[ "${PG_QDRANT_QUALITY_TEST:-0}" == 1 ]]; then
