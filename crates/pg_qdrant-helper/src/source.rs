@@ -1,23 +1,22 @@
 //! Embedded Edge mutation owner. No SQL values select a filesystem path.
 use pg_qdrant_protocol::formula::ScoreFormula;
 use pg_qdrant_protocol::{
-    DiscoveryStrategy, PayloadKind, ProbeError, RecommendationStrategy, RepresentationContract,
-    RepresentationQuery, RepresentationVector, SOURCE_CONTRACT_VERSION, SourceBatch,
-    SourceDiscovery, SourceFeedback, SourceFusion, SourceGroups, SourceLexical, SourceMatrix,
-    SourceMmr, SourcePredicates, SourceRecommendation, EngineConfig, SourceSearchParams,
+    DiscoveryStrategy, EngineConfig, PayloadKind, ProbeError, RecommendationStrategy,
+    RepresentationContract, RepresentationQuery, RepresentationVector, SOURCE_CONTRACT_VERSION,
+    SourceBatch, SourceDiscovery, SourceFeedback, SourceFusion, SourceGroups, SourceLexical,
+    SourceMatrix, SourceMmr, SourcePredicates, SourceRecommendation, SourceSearchParams,
     VectorEngineConfig,
 };
 use qdrant_edge::EdgeShardRead;
 use qdrant_edge::bm25_embed::EdgeBm25;
 use qdrant_edge::{
-    ContextPair, ContextQuery, DiscoverQuery, Distance, EdgeConfig, EdgeShard,
+    AcornSearchParams, ContextPair, ContextQuery, DiscoverQuery, Distance, EdgeConfig, EdgeShard,
     EdgeSparseVectorParams, EdgeVectorParams, Expression, FeedbackItem, FeedbackNaiveQuery, Filter,
-    Formula, Fusion, IdfCorpusParams, IdfParams, Mmr, Modifier, MultiVectorComparator,
-    MultiVectorConfig, NaiveFeedbackStrategy, NamedQuery, PointId, PointInsertOperations,
-    PointOperations, PointStruct, Prefetch, QueryEnum, QueryRequest, RecommendQuery,
-    RetrieveRequest, ScoringQuery, SearchParams, UpdateOperation, Vector, VectorInternal, Vectors,
-    WithPayloadInterface, AcornSearchParams, HnswIndexConfig, QuantizationSearchParams,
-    ResourceBudget,
+    Formula, Fusion, HnswIndexConfig, IdfCorpusParams, IdfParams, Mmr, Modifier,
+    MultiVectorComparator, MultiVectorConfig, NaiveFeedbackStrategy, NamedQuery, PointId,
+    PointInsertOperations, PointOperations, PointStruct, Prefetch, QuantizationSearchParams,
+    QueryEnum, QueryRequest, RecommendQuery, ResourceBudget, RetrieveRequest, ScoringQuery,
+    SearchParams, UpdateOperation, Vector, VectorInternal, Vectors, WithPayloadInterface,
 };
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
@@ -40,8 +39,9 @@ struct SourceShard {
 
 macro_rules! engine_value {
     ($value:expr, $what:literal) => {
-        serde_json::from_value($value)
-            .map_err(|e| ProbeError::invalid(&format!(concat!("invalid engine ", $what, ": {}"), e)))
+        serde_json::from_value($value).map_err(|e| {
+            ProbeError::invalid(&format!(concat!("invalid engine ", $what, ": {}"), e))
+        })
     };
 }
 

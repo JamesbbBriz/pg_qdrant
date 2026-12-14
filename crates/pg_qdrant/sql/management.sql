@@ -67,13 +67,16 @@ BEGIN
  SELECT * INTO STRICT i FROM qdrant_internal.index_catalog WHERE index_name=p_name FOR NO KEY UPDATE;
  IF i.backfill_done THEN RETURN; END IF;
  IF qdrant_internal.p1_index_status(p_name)->>'capture_state'<>'capturing' THEN
-   RAISE EXCEPTION 'Source binding changed' USING ERRCODE='55000';
+   RETURN;
  END IF;
- -- A long source transaction or concurrent DDL cannot block the supervisor.
- -- Roll back the entire scan step on conflict, retaining the previous cursor;
- -- skipping a locked key while advancing the cursor would lose source facts.
+ -- A long source transaction or concurrent DDL cannot block the supervisor or
+ -- crash the shared background worker. Lock the source first and recheck
+ -- capture_state under ROW SHARE so concurrent ALTER/DROP stops backfill cleanly.
  BEGIN
  EXECUTE format('LOCK TABLE ONLY %s IN ROW SHARE MODE NOWAIT',i.source_oid::regclass);
+ IF qdrant_internal.p1_index_status(p_name)->>'capture_state'<>'capturing' THEN
+   RETURN;
+ END IF;
  FOR row_data IN EXECUTE format(
    'SELECT t.%I::text AS key,t.%I AS body,qdrant_internal.model_projection($2,t) AS models,qdrant_internal.payload_projection($2,t) AS payload FROM ONLY %s t WHERE ($1 IS NULL OR %I > $1::%s) ORDER BY %I LIMIT 32 FOR UPDATE NOWAIT',
    i.key_field,i.text_field,i.source_oid::regclass,i.key_field,i.key_type::regtype,i.key_field)
@@ -86,7 +89,7 @@ BEGIN
    n:=n+1;
  END LOOP;
  IF n<32 THEN UPDATE qdrant_internal.index_catalog SET backfill_done=true WHERE index_name=p_name; END IF;
- EXCEPTION WHEN lock_not_available THEN
+ EXCEPTION WHEN lock_not_available OR undefined_table THEN
    RETURN;
  END;
 END $$;

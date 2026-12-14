@@ -75,6 +75,9 @@ BEGIN
  ORDER BY p.updated_at,idx.index_id LIMIT 1 FOR NO KEY UPDATE OF idx SKIP LOCKED;
  IF NOT FOUND THEN RETURN NULL; END IF;
  PERFORM qdrant_internal.backfill_step(i.index_name);
+ IF qdrant_internal.p1_index_status(i.index_name)->>'capture_state'<>'capturing' THEN
+   RETURN NULL;
+ END IF;
  SELECT * INTO STRICT c FROM qdrant_internal.consumer_state WHERE index_name=i.index_name;
  -- Reconcile each event against its committed current identity. Old point IDs
  -- are explicitly deleted; old upserts never revive obsolete incarnations.

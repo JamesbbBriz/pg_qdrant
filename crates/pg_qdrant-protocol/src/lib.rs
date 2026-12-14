@@ -408,7 +408,12 @@ fn exact_default() -> bool {
 
 impl Default for SourceSearchParams {
     fn default() -> Self {
-        Self { exact: true, hnsw_ef: None, acorn: None, quantization: None }
+        Self {
+            exact: true,
+            hnsw_ef: None,
+            acorn: None,
+            quantization: None,
+        }
     }
 }
 

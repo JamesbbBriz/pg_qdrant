@@ -71,24 +71,25 @@ fn run() -> Result<(), ProbeError> {
                     .take((pg_qdrant_protocol::CONSUMER_REQUEST_BYTES + 1) as u64)
                     .read_until(b'\n', &mut bytes)
                 {
-                    // The supervisor alone owns the write end. EOF terminates every
-                    // native thread immediately, even during an uninterruptible call.
-                    Ok(0) => std::process::exit(0),
+                    // The supervisor alone owns the write end. _exit terminates every
+                    // native thread immediately in the kernel (releasing the OS owner
+                    // flock without running atexit handlers against an active thread).
+                    Ok(0) => unsafe { libc::_exit(0) },
                     Ok(_)
                         if bytes.len() <= pg_qdrant_protocol::CONSUMER_REQUEST_BYTES
                             && bytes.last() == Some(&b'\n') => {}
-                    _ => std::process::exit(65),
+                    _ => unsafe { libc::_exit(65) },
                 }
                 let request = match serde_json::from_slice::<HelperRequest>(&bytes) {
                     Ok(request) => request,
-                    Err(_) => std::process::exit(65),
+                    Err(_) => unsafe { libc::_exit(65) },
                 };
                 if bytes.len() > request.operation.request_byte_limit() {
-                    std::process::exit(65);
+                    unsafe { libc::_exit(65) };
                 }
                 // Never block the EOF watchdog behind a native operation.
                 if sender.try_send(request).is_err() {
-                    std::process::exit(65);
+                    unsafe { libc::_exit(65) };
                 }
             }
         })
